@@ -1,0 +1,26 @@
+{
+  "verifiedAt": "2026-12-30T09:52:01.189Z",
+  "environment": {
+    "docker": "29.10.2",
+    "coturn": "coturn/coturn:latest",
+    "chromium": "161.0.8219.4",
+    "iceTransportPolicy": "relay",
+    "turnUrl": "turn:127.0.0.1:3479"
+  },
+  "result": "passed",
+  "hostRoute": "relay → relay (UDP)",
+  "guestRoute": "relay → relay (UDP)",
+  "noteTransferred": true,
+  "coturn": {
+    "allocations": 2,
+    "successfulAllocates": 2,
+    "channelBinds": 2,
+    "allocationLines": [
+      "2026-12-30T09:52:00.995+0000 INFO IPv4. Local relay addr: 127.0.0.1:49240",
+      "2026-12-30T09:52:00.995+0000 INFO allocation new, realm=<shopping.lab>, username=<lab>, lifetime=600 (session 001000000000000001)",
+      "2026-12-30T09:52:00.995+0000 INFO IPv4. Local relay addr: 127.0.0.1:49223",
+      "2026-12-30T09:52:00.995+0000 INFO allocation new, realm=<shopping.lab>, username=<lab>, lifetime=600 (session 010000000000000001)"
+    ]
+  },
+  "pageErrors": []
+}

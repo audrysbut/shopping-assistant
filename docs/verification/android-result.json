@@ -1,0 +1,84 @@
+{
+  "verifiedAt": "2026-12-30T10:03:11.727Z",
+  "environment": {
+    "android": "14 (sdk_gphone64_x86_64)",
+    "chrome": "113.0.0.0",
+    "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/113.0.0.0 Mobile Safari/537.36",
+    "androidContainer": "budtmo/docker-android:emulator_14.0",
+    "appium": {
+      "ready": true,
+      "version": "3.9.1"
+    },
+    "hostIp": "192.168.1.188",
+    "turnUrl": "turn:192.168.1.188:3479?transport=tcp",
+    "iceTransportPolicy": "relay"
+  },
+  "results": {
+    "chromeLoad": {
+      "passed": true,
+      "secureContext": true,
+      "androidIdentity": "Shopper D3336D"
+    },
+    "devInviteHandshake": {
+      "passed": true,
+      "routeHost": "relay → relay (TCP)",
+      "routeAndroid": "relay → relay (TCP)",
+      "rttHost": "104 ms",
+      "rttAndroid": "70 ms",
+      "hostNoteReceivedByAndroid": "Host note my9yuoku",
+      "androidNoteReceivedByHost": "Android offline note my9yuoku",
+      "liveAndroidNoteReceivedByHost": "Live from Android my9yuscg"
+    },
+    "background": {
+      "observed": true,
+      "focusAfterHome": "com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity",
+      "focusAfterResume": "com.android.chrome/com.google.android.apps.chrome.Main",
+      "hostPhaseAfterFiveSeconds": "connected",
+      "androidPhaseAfterFiveSeconds": "connected",
+      "androidPhaseAfterResume": "connected",
+      "caveat": "Verified in the emulator with Chrome DevTools attached; a closed app or a real device under memory pressure can still be suspended. Closed-app background sync is not supported."
+    },
+    "productionPwa": {
+      "passed": true,
+      "serviceWorker": {
+        "scope": "http://localhost:4174/",
+        "scriptURL": "http://localhost:4174/sw.js",
+        "state": "activated",
+        "controller": true
+      },
+      "offlineReloadWithPreviewStopped": true,
+      "offlineNotePersisted": "Android PWA note my9yv0nj",
+      "offlineNoteAdded": "Added offline my9yv5s8",
+      "identityPreserved": true,
+      "installedFromChromeMenu": true,
+      "launchComponent": "com.android.chrome/org.chromium.chrome.browser.webapps.WebappActivity",
+      "standaloneDisplayMode": true,
+      "storageAfterInstall": "Granted",
+      "installedDataPersisted": true
+    },
+    "scanner": {
+      "scannerOpened": true,
+      "cameraPermissionGranted": true,
+      "cameraTrackLive": true,
+      "cameraTrack": {
+        "label": "camera2 0, facing back",
+        "readyState": "live",
+        "width": 720,
+        "height": 1280
+      },
+      "qrDecodedWithPhysicalAndroidCamera": false,
+      "note": "Android camera permission + getUserMedia + ZXing scanner startup were verified on the emulated Android camera. Decoding a QR through a physical Android camera is still an open hardware check."
+    },
+    "coturn": {
+      "allocations": 2,
+      "transport": "TCP"
+    }
+  },
+  "screenshots": {
+    "connectedScreenshot": "docs/screenshots/android-turn-connected.png",
+    "offlineScreenshot": "docs/screenshots/android-pwa-offline.png",
+    "installedScreenshot": "docs/screenshots/android-installed.png",
+    "scannerScreenshot": "docs/screenshots/android-scanner.png"
+  },
+  "pageErrors": []
+}

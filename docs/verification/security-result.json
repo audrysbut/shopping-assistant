@@ -1,0 +1,103 @@
+{
+  "verifiedAt": "2026-12-30T10:06:33.965Z",
+  "model": {
+    "signatures": "Ed25519",
+    "keyAgreement": "X25519 + HKDF-SHA256",
+    "encryption": "AES-256-GCM",
+    "runtime": "Bun 1.4.4",
+    "location": "scripts/security/*.ts (protocol verification model, not wired into the PWA)"
+  },
+  "summary": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "name": "any active device can revoke a lost device; revoked devices cannot act or be re-added",
+      "passed": true,
+      "detail": {
+        "activeAfterRemovals": 1,
+        "revokedDevices": 2
+      }
+    },
+    {
+      "name": "concurrent mutual device revocations converge with exactly one active device left",
+      "passed": true,
+      "detail": {
+        "activeAfterMerge": 1,
+        "replicasConverged": true
+      }
+    },
+    {
+      "name": "revoked-device vault is wiped, and forged or inactive heartbeats are rejected",
+      "passed": true,
+      "detail": {
+        "forgedHeartbeatsRejected": true,
+        "lastSyncShownForActiveDevice": true,
+        "vaultWiped": true
+      }
+    },
+    {
+      "name": "invite link alone grants nothing; owner approval grants membership, a wrapped key and a snapshot",
+      "passed": true,
+      "detail": {
+        "tokenContainsKey": false,
+        "approvalEpoch": 3,
+        "wrappedDevices": 5,
+        "snapshotDecryptedByGuest": true,
+        "inviteReplayRejected": true
+      }
+    },
+    {
+      "name": "membership removal and key rotation exclude the removed member from future data, not past data",
+      "passed": true,
+      "detail": {
+        "removedMemberUnwrapsNewEpoch": false,
+        "removedMemberReadsOldEpoch": true,
+        "newEpochWrappedDevices": 2,
+        "remainingMembers": 1
+      }
+    },
+    {
+      "name": "concurrent owner-device membership changes and key rotations converge deterministically",
+      "passed": true,
+      "detail": {
+        "membershipOpsMerged": 3,
+        "membershipVersionConverged": true,
+        "canonicalEpochWinnerRule": "lowest-record-id-at-highest-epoch",
+        "wrappedDevices": 3
+      }
+    },
+    {
+      "name": "external list owner must process a rotation request after a member device is revoked",
+      "passed": true,
+      "detail": {
+        "rotationPendingUntilOwnerActs": true,
+        "epochAfterOwnerRotation": 3,
+        "revokedDeviceExcluded": true,
+        "wrappedDevices": 3
+      }
+    },
+    {
+      "name": "tombstone cleanup enforces 30 days plus signed acks, and revocation unblocks it",
+      "passed": true,
+      "detail": {
+        "blockedBefore30Days": true,
+        "blockedByMissingMemberPhoneAck": true,
+        "purgedAfterAllAcks": true,
+        "revokedMemberDeviceExcludedAfterRemoval": true,
+        "revocationRecordRetained": true
+      }
+    }
+  ],
+  "limitations": [
+    "This is an executable protocol model, not the production PWA implementation. The browser sync engine, WebRTC integration, keystore, UI, and backup/recovery UX still need to implement and test these rules.",
+    "Owner authorization for membership operations is checked against the active owner-device set; historical membership operations across concurrent owner-device revocation are not yet proven with a full causality model.",
+    "Concurrent key rotations at the same epoch use a deterministic lowest-record-id canonical rule; winner adoption by owner devices still depends on receiving that wrapped epoch.",
+    "Revocation protects future epochs only. A lost device retains old epoch keys and data already downloaded; externally owned lists stay exposed to the old key until their owner processes the rotation request.",
+    "Last-sync heartbeats are self-reported by active devices. Other devices cannot forge them, but a compromised active device can report a false time for itself.",
+    "The account root recovery/reset flow is modeled only as root-signed device addition; a full recovery and backup restore flow is not exercised.",
+    "Tombstone cleanup is an eligibility evaluation; persistence compaction, scheduling, and sync-layer snapshot baselines are not modeled."
+  ]
+}
