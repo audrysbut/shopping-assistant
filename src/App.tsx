@@ -53,6 +53,7 @@ import { hexToBytes, sha256HexOf, signText, verifyText } from './lib/protocol/cr
 import { rosterOf } from './lib/protocol/roster';
 import { makeQrDataUrl } from './lib/qr';
 import { AppSyncSession, type SessionState } from './lib/appSync';
+import { AutoSyncManager } from './lib/autoSync';
 import {
   decryptBackup,
   downloadJson,
@@ -110,6 +111,10 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [config, setConfig] = useState<LabConfig>(() => { try { return loadConfig(); } catch { return defaultConfig(); } });
+  const [autoSyncState, setAutoSyncState] = useState<SessionState | null>(null);
+  const autoRef = useRef<AutoSyncManager | null>(null);
+  const latest = useRef<any>({});
+  latest.current = { db, profile, account, config };
 
   useEffect(() => {
     let cancelled = false;
@@ -157,6 +162,45 @@ export default function App() {
     return subscribeItems(db, route.listId, setItems);
   }, [db, route]);
 
+  useEffect(() => {
+    if (!db || !profile || !account) return;
+    const mgr = new AutoSyncManager({
+      getConfig: () => latest.current.config,
+      getAccount: () => JSON.parse(localStorage.getItem('shopping-account-v1') || 'null'),
+      getProfile: () => latest.current.profile ? { accountId: latest.current.profile.accountId, deviceId: latest.current.profile.deviceId, deviceName: latest.current.profile.deviceName } : null,
+      handlers: {
+        getPayload: async () => {
+          const payload = await getSyncPayload(db);
+          const acct = JSON.parse(localStorage.getItem('shopping-account-v1') || 'null') as StoredAccount | null;
+          const body:any = { kind:'sync', lists: payload.lists, items: payload.items, accountOps: acct?.account.ops ?? [], heartbeats: loadHeartbeats(), sentAt: Date.now(), deviceId: profile.deviceId, accountId: profile.accountId };
+          let signPublicKey = '';
+          try { signPublicKey = acct ? rosterOf(acct.account).active.get(acct.device.deviceId)?.signPublicKey ?? '' : ''; } catch {}
+          body.signPublicKey = signPublicKey;
+          try { body.signature = acct?.device?.signPrivateKey ? signText(sha256HexOf(JSON.stringify(body)), hexToBytes(acct.device.signPrivateKey)) : ''; } catch { body.signature = ''; }
+          return body;
+        },
+        onPayload: async (payload:any) => {
+          const memberships = payload.memberships ?? [];
+          const blockedListIds = new Set<string>(memberships.filter((m:any)=>m.accountId===profile.accountId && m.status==='removed').map((m:any)=>String(m.listId)));
+          const lists = (payload.lists ?? []).filter((l:any)=>!blockedListIds.has(l.id));
+          const items = (payload.items ?? []).filter((i:any)=>!blockedListIds.has(i.listId));
+          await mergeSyncPayload(db, { lists, items });
+          for (const m of memberships) try { await upsertMembership(db, m); } catch {}
+          if (payload.listMeta) for (const meta of payload.listMeta) { try { const ex = await db.list_meta.findOne(meta.id).exec(); if (ex) await ex.patch(meta); else await db.list_meta.insert(meta); } catch {} }
+          let merged = null; try { merged = mergeIncomingAccountState({ ops: payload.accountOps ?? [], heartbeats: payload.heartbeats ?? [] }); } catch {}
+          if (merged) {
+            setAccount({ ...merged });
+            if (isThisDeviceRevoked(merged)) { localStorage.removeItem('shopping-account-v1'); localStorage.removeItem('shopping-heartbeats-v1'); await importBackup(db, { format:'shopping-assistant-backup', version:1, exportedAt:new Date().toISOString(), profile:null, lists:[], items:[] }); window.location.hash='#/'; window.location.reload(); return; }
+          }
+        },
+      },
+      onState: setAutoSyncState,
+    });
+    autoRef.current = mgr;
+    mgr.start();
+    return () => mgr.stop();
+  }, [db, profile?.accountId, profile?.deviceId]);
+
   const activeList = route.name === 'list' ? lists.find((l) => l.id === route.listId) ?? null : null;
 
   async function refreshProfile(database: AppDatabase) {
@@ -176,6 +220,7 @@ export default function App() {
           </div>
         </button>
         <div className="topbar-actions">
+          {profile && <span className="muted small" data-testid="autosync-status">{autoSyncState?.phase ? `Sync: ${autoSyncState.phase}` : 'Sync: idle'}</span>}
           {profile && (
             <button className="icon-btn icon-btn-bordered" aria-label="Settings" onClick={() => nav('#/settings')} data-testid="open-settings">
               <Icon name="settings" size={18} />
