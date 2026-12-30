@@ -113,6 +113,7 @@ export default function App() {
   const [config, setConfig] = useState<LabConfig>(() => { try { return loadConfig(); } catch { return defaultConfig(); } });
   const [autoSyncState, setAutoSyncState] = useState<SessionState | null>(null);
   const autoRef = useRef<AutoSyncManager | null>(null);
+  const nudgeAutoSync = () => autoRef.current?.nudge();
   const latest = useRef<any>({});
   latest.current = { db, profile, account, config };
 
@@ -168,6 +169,13 @@ export default function App() {
       getConfig: () => latest.current.config,
       getAccount: () => JSON.parse(localStorage.getItem('shopping-account-v1') || 'null'),
       getProfile: () => latest.current.profile ? { accountId: latest.current.profile.accountId, deviceId: latest.current.profile.deviceId, deviceName: latest.current.profile.deviceName } : null,
+      getSharedListIds: async () => {
+        const prof = latest.current.profile; if (!prof) return [];
+        const all = await db.memberships.find().exec();
+        const mine = all.map((d:any)=>d.toJSON()).filter((m:any)=>m.accountId===prof.accountId && m.status==='active');
+        const ids = [...new Set(mine.map((m:any)=>String(m.listId)))];
+        return ids;
+      },
       handlers: {
         getPayload: async () => {
           const payload = await getSyncPayload(db);
@@ -268,6 +276,7 @@ export default function App() {
           onMissing={() => nav('#/')}
           onNotice={setNotice}
           onError={setError}
+          onChanged={nudgeAutoSync}
         />
       )}
 
@@ -409,7 +418,7 @@ function ListsScreen({ db, profile, lists, onOpen }: { db: AppDatabase; profile:
   );
 }
 
-function ListScreen({ db, profile, account, config, list, listId, items, onBack, onNotice, onError }: { db: AppDatabase; profile: ProfileDoc; account: StoredAccount | null; config: LabConfig; list: ListDoc | null; listId: string; items: ItemDoc[]; onBack: () => void; onMissing: () => void; onNotice:(m:string)=>void; onError:(m:string)=>void }) {
+function ListScreen({ db, profile, account, config, list, listId, items, onBack, onNotice, onError, onChanged }: { db: AppDatabase; profile: ProfileDoc; account: StoredAccount | null; config: LabConfig; list: ListDoc | null; listId: string; items: ItemDoc[]; onBack: () => void; onMissing: () => void; onNotice:(m:string)=>void; onError:(m:string)=>void; onChanged?: ()=>void }) {
   const [name, setName] = useState('');
   const [qty, setQty] = useState('');
   const [editingName, setEditingName] = useState(false);
@@ -433,7 +442,7 @@ function ListScreen({ db, profile, account, config, list, listId, items, onBack,
     e.preventDefault();
     if (!name.trim()) return;
     await createItem(db, { listId, name, quantity: qty, deviceId: profile.deviceId });
-    setName(''); setQty('');
+    setName(''); setQty(''); onChanged?.();
   }
   const remaining = items.filter((i) => !i.checked);
   const done = items.filter((i) => i.checked);
@@ -574,16 +583,16 @@ function ListScreen({ db, profile, account, config, list, listId, items, onBack,
       <section className="card">
         {items.length === 0 && <p className="muted" data-testid="items-empty">No items yet. Add your first item above.</p>}
         <ul className="items-list" data-testid="items-list">
-          {remaining.map((item) => <ItemRow key={item.id} item={item} db={db} deviceId={profile.deviceId} />)}
+          {remaining.map((item) => <ItemRow key={item.id} item={item} db={db} deviceId={profile.deviceId} onChanged={onChanged} />)}
           {done.length > 0 && <li className="items-divider"><span>Done</span></li>}
-          {done.map((item) => <ItemRow key={item.id} item={item} db={db} deviceId={profile.deviceId} />)}
+          {done.map((item) => <ItemRow key={item.id} item={item} db={db} deviceId={profile.deviceId} onChanged={onChanged} />)}
         </ul>
       </section>
     </main>
   );
 }
 
-function ItemRow({ item, db, deviceId }: { item: ItemDoc; db: AppDatabase; deviceId: string }) {
+function ItemRow({ item, db, deviceId, onChanged }: { item: ItemDoc; db: AppDatabase; deviceId: string; onChanged?: () => void }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(item.name);
   const [qty, setQty] = useState(item.quantity);
@@ -609,14 +618,14 @@ function ItemRow({ item, db, deviceId }: { item: ItemDoc; db: AppDatabase; devic
   return (
     <li className={`item-row ${item.checked ? 'checked' : ''}`} data-testid="item-row" data-item-id={item.id}>
       <label className="item-check">
-        <input type="checkbox" checked={item.checked} onChange={(e) => patchItem(db, item.id, { checked: e.target.checked }, deviceId)} data-testid="item-checkbox" />
+        <input type="checkbox" checked={item.checked} onChange={async (e) => { await patchItem(db, item.id, { checked: e.target.checked }, deviceId); onChanged?.(); }} data-testid="item-checkbox" />
         <span className="item-name">{item.name}</span>
       </label>
       {item.quantity && <span className="item-qty" data-testid="item-qty">{item.quantity}</span>}
       {item.note && <span className="item-note muted small">{item.note}</span>}
       <div className="item-actions">
         <button className="icon-btn" aria-label="Edit" onClick={() => setEditing(true)} data-testid="edit-item"><Icon name="settings" size={15} /></button>
-        <button className="icon-btn danger" aria-label="Delete" onClick={() => deleteItem(db, item.id, deviceId)} data-testid="delete-item">×</button>
+        <button className="icon-btn danger" aria-label="Delete" onClick={async () => { await deleteItem(db, item.id, deviceId); onChanged?.(); }} data-testid="delete-item">×</button>
       </div>
     </li>
   );
