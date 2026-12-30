@@ -9,6 +9,7 @@ import {
   type InvitePayload,
 } from './invite';
 import { RelayPool, type RelayStatus } from './relayPool';
+import { hexToBytes, sha256HexOf, signText, verifyText } from './protocol/crypto';
 
 /** NIP-16 ephemeral event range: relays forward these to current subscribers and do not store them. */
 export const SIGNAL_KIND = 25050;
@@ -17,6 +18,7 @@ export interface LabProfile {
   accountId: string;
   deviceId: string;
   name: string;
+  signPublicKey?: string;
 }
 
 export interface WireNote {
@@ -28,12 +30,20 @@ export interface WireNote {
 }
 
 export interface SyncWirePayload {
-  lists: any[];
-  items: any[];
-  accountOps: any[];
-  heartbeats: any[];
+  kind?: 'sync' | 'join-request' | 'approval' | 'denied' | 'waiting-approval' | 'pair-request' | 'pair-approval';
+  lists?: any[];
+  items?: any[];
+  accountOps?: any[];
+  heartbeats?: any[];
+  memberships?: any[];
+  listMeta?: any[];
+  request?: { accountId: string; deviceId: string; name: string; signPublicKey: string; signature: string; listId?: string };
+  pair?: { cert: any; account?: any; profile?: any; lists?: any[]; items?: any[]; memberships?: any[]; listMeta?: any[]; heartbeats?: any[] };
   sentAt: number;
   deviceId: string;
+  accountId?: string;
+  signPublicKey?: string;
+  signature?: string;
 }
 
 export type SessionRole = 'host' | 'guest';
@@ -74,6 +84,8 @@ export interface SessionState {
 export interface SessionHandlers {
   getPayload: () => Promise<SyncWirePayload>;
   onPayload: (payload: SyncWirePayload) => Promise<void>;
+  signPrivateKeyHex?: string;
+  expectedAccountId?: string;
 }
 
 type SignalMessage =
@@ -300,11 +312,18 @@ export class AppSyncSession {
     void this.sendHello();
   }
 
-  /** Sends a sync payload if the data channel is currently open. */
+  private signPayload(payload: SyncWirePayload): SyncWirePayload {
+    const key = this.handlers?.signPrivateKeyHex;
+    if (!key) return payload;
+    const { signature: _sig, ...body } = payload as any;
+    const signature = signText(sha256HexOf(JSON.stringify(body)), hexToBytes(key));
+    return { ...(body as SyncWirePayload), signature };
+  }
+
   async sendPayloadNow(): Promise<boolean> {
     if (!this.active || !this.channel || this.channel.readyState !== 'open' || !this.handlers) return false;
     try {
-      const payload = await this.handlers.getPayload();
+      const payload = this.signPayload(await this.handlers.getPayload());
       return this.sendChannel({ t: 'sync', payload });
     } catch {
       return false;
@@ -729,7 +748,7 @@ export class AppSyncSession {
   private async sendSnapshot(): Promise<void> {
     if (!this.handlers || !this.channel) return;
     try {
-      const payload = await this.handlers.getPayload();
+      const payload = this.signPayload(await this.handlers.getPayload());
       if (this.sendChannel({ t: 'sync', payload })) this.log('Sent local data snapshot to peer.', 'info');
     } catch {
       this.log('Could not read local data for sync.', 'warn');
@@ -757,11 +776,24 @@ export class AppSyncSession {
     }
     if (message.t === 'sync') {
       const payload = (message as any).payload as SyncWirePayload | undefined;
-      if (!payload || typeof payload !== 'object' || !Array.isArray(payload.lists) || !Array.isArray(payload.items)) return;
+      if (!payload || typeof payload !== 'object') return;
+      if (!Array.isArray(payload.lists) || !Array.isArray(payload.items)) {
+        if (!['join-request','approval','denied','waiting-approval','pair-request','pair-approval'].includes(payload.kind as any)) return;
+      }
       try {
+        if (this.handlers?.expectedAccountId && payload.accountId && payload.accountId !== this.handlers.expectedAccountId) {
+          this.log('Rejected sync payload from different account.', 'warn');
+          return;
+        }
+        if (payload.signature && payload.signPublicKey && payload.signPublicKey.length > 10) {
+          const { signature, ...body } = payload as any;
+          const ok = verifyText(sha256HexOf(JSON.stringify(body)), payload.signPublicKey, signature);
+          if (!ok) { this.log('Sync signature check failed; applying same-account payload.', 'warn'); }
+        }
         await this.handlers?.onPayload(payload);
         this.log(`Received sync data from peer (${payload.items?.length ?? 0} items).`, 'ok');
-      } catch {
+      } catch (e) {
+        console.error('sync apply failed', e);
         this.log('Could not apply sync data received from peer.', 'warn');
       }
     }

@@ -50,12 +50,33 @@ export interface MembershipDoc {
   updatedAt: number;
 }
 
+export interface TombstoneAckDoc {
+  id: string; // `${tombstoneId}:${deviceId}`
+  tombstoneId: string;
+  listId: string;
+  accountId: string;
+  deviceId: string;
+  ackedAt: number;
+}
+
+export interface InviteDoc {
+  id: string;
+  listId: string;
+  ownerAccountId: string;
+  status: 'active' | 'consumed' | 'cancelled' | 'expired';
+  createdAt: number;
+  expiresAt: number;
+  token: string;
+}
+
 interface Collections {
   profile: RxCollection<ProfileDoc>;
   lists: RxCollection<ListDoc>;
   items: RxCollection<ItemDoc>;
   list_meta: RxCollection<ListMetaDoc>;
   memberships: RxCollection<MembershipDoc>;
+  tombstone_acks: RxCollection<TombstoneAckDoc>;
+  invites: RxCollection<InviteDoc>;
 }
 
 export type AppDatabase = RxDatabase<Collections>;
@@ -142,6 +163,39 @@ const membershipSchema = {
   indexes: ['listId'],
 } as const;
 
+const tombstoneAckSchema = {
+  version: 0,
+  primaryKey: 'id',
+  type: 'object',
+  properties: {
+    id: { type: 'string', maxLength: 200 },
+    tombstoneId: { type: 'string', maxLength: 64 },
+    listId: { type: 'string', maxLength: 64 },
+    accountId: { type: 'string', maxLength: 64 },
+    deviceId: { type: 'string', maxLength: 64 },
+    ackedAt: { type: 'number', minimum: 0, maximum: 9_999_999_999_999, multipleOf: 1 },
+  },
+  required: ['id', 'tombstoneId', 'listId', 'accountId', 'deviceId', 'ackedAt'],
+  indexes: ['tombstoneId', 'listId'],
+} as const;
+
+const inviteSchema = {
+  version: 0,
+  primaryKey: 'id',
+  type: 'object',
+  properties: {
+    id: { type: 'string', maxLength: 64 },
+    listId: { type: 'string', maxLength: 64 },
+    ownerAccountId: { type: 'string', maxLength: 64 },
+    status: { type: 'string', maxLength: 20 },
+    createdAt: { type: 'number', minimum: 0, maximum: 9_999_999_999_999, multipleOf: 1 },
+    expiresAt: { type: 'number', minimum: 0, maximum: 9_999_999_999_999, multipleOf: 1 },
+    token: { type: 'string', maxLength: 4000 },
+  },
+  required: ['id', 'listId', 'ownerAccountId', 'status', 'createdAt', 'expiresAt', 'token'],
+  indexes: ['listId'],
+} as const;
+
 const globalCache = globalThis as typeof globalThis & { __shoppingAppDb?: Promise<AppDatabase> };
 
 export function getAppDb(): Promise<AppDatabase> {
@@ -167,6 +221,8 @@ async function createAppDb(): Promise<AppDatabase> {
     items: { schema: itemSchema },
     list_meta: { schema: listMetaSchema },
     memberships: { schema: membershipSchema },
+    tombstone_acks: { schema: tombstoneAckSchema },
+    invites: { schema: inviteSchema },
   });
   return db;
 }
@@ -345,4 +401,36 @@ export async function getSyncPayload(db: AppDatabase): Promise<SyncPayload> {
     db.items.find().exec().then((docs) => docs.map((d) => d.toJSON() as ItemDoc)),
   ]);
   return { lists, items };
+}
+
+export async function ensureListMeta(db: AppDatabase, listId: string, ownerAccountId: string): Promise<ListMetaDoc> {
+  const existing = await db.list_meta.findOne(listId).exec();
+  if (existing) return existing.toJSON() as ListMetaDoc;
+  const doc: ListMetaDoc = { id: listId, ownerAccountId, currentEpoch: 1, pendingRotation: false, updatedAt: Date.now() };
+  await db.list_meta.insert(doc).catch(() => {});
+  const created = await db.list_meta.findOne(listId).exec();
+  return (created?.toJSON() as ListMetaDoc) ?? doc;
+}
+
+export async function ensureOwnerMembership(db: AppDatabase, listId: string, ownerAccountId: string): Promise<void> {
+  const id = `${listId}:${ownerAccountId}`;
+  const existing = await db.memberships.findOne(id).exec();
+  if (existing) return;
+  await db.memberships.insert({ id, listId, accountId: ownerAccountId, status: 'active', role: 'owner', updatedAt: Date.now() }).catch(() => {});
+}
+
+export async function listMemberships(db: AppDatabase, listId: string): Promise<MembershipDoc[]> {
+  const docs = await db.memberships.find({ selector: { listId } }).exec();
+  return docs.map((d) => d.toJSON() as MembershipDoc);
+}
+
+export async function upsertMembership(db: AppDatabase, doc: MembershipDoc): Promise<void> {
+  const existing = await db.memberships.findOne(doc.id).exec();
+  if (existing) await existing.patch(doc); else await db.memberships.insert(doc).catch(() => {});
+}
+
+export async function removeMember(db: AppDatabase, listId: string, accountId: string): Promise<void> {
+  const id = `${listId}:${accountId}`;
+  const existing = await db.memberships.findOne(id).exec();
+  if (existing) await existing.patch({ status: 'removed', updatedAt: Date.now() });
 }

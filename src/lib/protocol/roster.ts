@@ -132,6 +132,15 @@ export function buildRenameOp(account: AccountRecord, actor: DeviceHandle, targe
   return signDeviceOp({ accountId: account.accountId, kind: 'rename', actorType: 'device', actorId: actor.deviceId, subjectDeviceId: targetDeviceId, name: clean, createdAt: now, nonce: randomId(12), basedOn: account.ops.map((o) => o.id).sort() }, actor.signPrivateKey);
 }
 
+export function buildAddDeviceOp(account: AccountRecord, actor: DeviceHandle, cert: DeviceCert, now: number): DeviceOp {
+  const roster = rosterOf(account);
+  if (!roster.active.has(actor.deviceId)) throw new Error('Only an active device can add a new device.');
+  if (cert.accountId !== account.accountId) throw new Error('Device certificate account mismatch.');
+  if (cert.deviceId !== deviceIdFromSignKey(cert.signPublicKey)) throw new Error('Device certificate id mismatch.');
+  if (!cert.name.trim() || cert.name.length > 60) throw new Error('Device name must be 1–60 characters.');
+  return signDeviceOp({ accountId: account.accountId, kind: 'add', actorType: 'device', actorId: actor.deviceId, subjectDeviceId: cert.deviceId, cert: { ...cert, name: cert.name.trim() }, createdAt: now, nonce: randomId(12), basedOn: account.ops.map((o) => o.id).sort() }, actor.signPrivateKey);
+}
+
 export function buildRevokeOp(account: AccountRecord, actor: DeviceHandle, targetDeviceId: string, now: number): DeviceOp {
   const roster = rosterOf(account);
   if (!roster.active.has(actor.deviceId)) throw new Error('Only an active device can revoke another device.');

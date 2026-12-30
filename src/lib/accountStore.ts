@@ -1,6 +1,6 @@
 import { getAppDb, getProfile, saveProfile, type ProfileDoc } from './appDb';
 import { bytesToHex, hexToBytes } from './protocol/crypto';
-import { buildRenameOp, buildRevokeOp, createAccountRoot, mergeDeviceOps, rosterOf, signHeartbeat, summarizeDevices, type AccountRecord, type DeviceHandle, type DeviceOp, type DeviceSummary, type Heartbeat } from './protocol/roster';
+import { buildAddDeviceOp, buildRenameOp, buildRevokeOp, createAccountRoot, mergeDeviceOps, rosterOf, signHeartbeat, summarizeDevices, type AccountRecord, type DeviceHandle, type DeviceOp, type DeviceSummary, type Heartbeat } from './protocol/roster';
 
 const ACCOUNT_KEY = 'shopping-account-v1';
 const HEARTBEATS_KEY = 'shopping-heartbeats-v1';
@@ -103,6 +103,21 @@ export function isThisDeviceRevoked(stored: StoredAccount): boolean {
   const roster = rosterOf(stored.account);
   return !roster.active.has(stored.device.deviceId);
 }
+
+export function createPairingJoiner(name: string): StoredAccount {
+  const platform = /Android/i.test(navigator.userAgent) ? 'Android' : /iPhone|iPad/i.test(navigator.userAgent) ? 'iOS' : 'Desktop';
+  const fresh = createAccountRoot(Date.now(), name || 'New device', platform);
+  return { account: fresh.account, device: { accountId: fresh.device.accountId, deviceId: fresh.device.deviceId, signPrivateKey: bytesToHex(fresh.device.signPrivateKey), wrapPrivateKey: bytesToHex(fresh.device.wrapPrivateKey) } };
+}
+
+export function approvePairing(host: StoredAccount, joinerCert: any): StoredAccount {
+  const handle = toHandle(host);
+  const op = buildAddDeviceOp(host.account, handle, { ...joinerCert, accountId: host.account.accountId }, Date.now());
+  host.account.ops = [...host.account.ops, op];
+  saveStored(host);
+  return host;
+}
+
 
 export function mergeIncomingAccountState(incoming: { ops?: DeviceOp[]; heartbeats?: Heartbeat[] }): StoredAccount | null {
   const stored = loadStored();

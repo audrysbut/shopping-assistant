@@ -11,7 +11,7 @@ import {
   writeQrY4m,
 } from './helpers';
 
-const BASE_URL = 'http://127.0.0.1:5173';
+const BASE_URL = 'http://127.0.0.1:4200';
 
 test('offline lab notes persist, then sync both ways over a link invite', async ({ browser }) => {
   const hostContext = await newLabContext(browser, { viewport: { width: 1280, height: 1000 } });
