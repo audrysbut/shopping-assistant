@@ -249,8 +249,9 @@ export async function listLists(db: AppDatabase): Promise<ListDoc[]> {
 }
 
 export async function listItems(db: AppDatabase, listId: string): Promise<ItemDoc[]> {
+  const purged = getPurgedIds();
   const docs = await db.items.find({ selector: { listId }, sort: [{ createdAt: 'asc' }] }).exec();
-  return docs.map((doc) => doc.toJSON() as ItemDoc).filter((item) => !item.deleted);
+  return docs.map((doc) => doc.toJSON() as ItemDoc).filter((item) => !item.deleted && !purged.has(item.id));
 }
 
 export async function createList(db: AppDatabase, name: string, deviceId: string): Promise<ListDoc> {
@@ -337,7 +338,8 @@ export function subscribeLists(db: AppDatabase, cb: (lists: ListDoc[]) => void):
 
 export function subscribeItems(db: AppDatabase, listId: string, cb: (items: ItemDoc[]) => void): () => void {
   const sub = db.items.find({ selector: { listId }, sort: [{ createdAt: 'asc' }] }).$.subscribe((docs) => {
-    cb(docs.map((doc) => doc.toJSON() as ItemDoc).filter((item) => !item.deleted));
+    const purged = getPurgedIds();
+    cb(docs.map((doc) => doc.toJSON() as ItemDoc).filter((item) => !item.deleted && !purged.has(item.id)));
   });
   return () => sub.unsubscribe();
 }

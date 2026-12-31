@@ -918,7 +918,8 @@ function CleanupPanel({ db, onChanged }: { db: AppDatabase; onChanged?: () => vo
     const acks = (await db.tombstone_acks.find().exec()).map((d:any)=>d.toJSON());
     const decisions = decideCompaction(items as any, acks as any, Date.now(), TOMBSTONE_RETENTION_MS);
     const map = new Map(items.map((i:any)=>[i.id,i]));
-    setRows(decisions.filter(d=>!d.purge).map(d => { const it:any = map.get(d.id); return { id:d.id, name: it?.name ?? d.id, deletedAt: it?.deletedAt ?? 0, reason: d.reason, ackCount: d.ackCount, safe: d.reason === 'acked' }; }));
+    const purged = new Set(JSON.parse(localStorage.getItem('shopping-purged-tombstones-v1') || '[]'));
+    setRows(decisions.filter(d=>!d.purge && !purged.has(d.id)).map(d => { const it:any = map.get(d.id); return { id:d.id, name: it?.name ?? d.id, deletedAt: it?.deletedAt ?? 0, reason: d.reason, ackCount: d.ackCount, safe: d.reason === 'acked' }; }));
   }
   async function deleteNow(id: string, force = false) {
     const row = rows.find(r=>r.id===id);
@@ -929,7 +930,10 @@ function CleanupPanel({ db, onChanged }: { db: AppDatabase; onChanged?: () => vo
     try { const key='shopping-purged-tombstones-v1'; const ids=new Set(JSON.parse(localStorage.getItem(key)||'[]')); ids.add(id); localStorage.setItem(key, JSON.stringify([...ids])); } catch {}
     const docs = await db.items.find({ selector: { id } }).exec();
     for (const doc of docs) {
-      try { await doc.remove(); } catch { await db.items.bulkRemove([doc.primary]); }
+      const data = doc.toJSON() as any;
+      if (!data.deleted) {
+        await doc.patch({ deleted: true, deletedAt: Date.now(), updatedAt: Date.now(), updatedBy: data.updatedBy });
+      }
     }
     await load();
     onChanged?.();
