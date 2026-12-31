@@ -260,6 +260,7 @@ export default function App() {
           profile={profile}
           lists={lists}
           onOpen={(id) => nav(`#/list/${encodeURIComponent(id)}`)}
+          onChanged={nudgeAutoSync}
         />
       )}
 
@@ -379,14 +380,14 @@ function Onboarding({ db, onDone }: { db: AppDatabase; onDone: (profile: Profile
   );
 }
 
-function ListsScreen({ db, profile, lists, onOpen }: { db: AppDatabase; profile: ProfileDoc; lists: ListDoc[]; onOpen: (id: string) => void }) {
+function ListsScreen({ db, profile, lists, onOpen, onChanged }: { db: AppDatabase; profile: ProfileDoc; lists: ListDoc[]; onOpen: (id: string) => void; onChanged?: () => void }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   async function add(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
     setBusy(true);
-    try { const list = await createList(db, name, profile.deviceId); setName(''); onOpen(list.id); }
+    try { const list = await createList(db, name, profile.deviceId); setName(''); onOpen(list.id); onChanged?.(); }
     finally { setBusy(false); }
   }
   return (
@@ -454,7 +455,7 @@ function ListScreen({ db, profile, account, config, list, listId, items, onBack,
           <button className="btn btn-ghost" onClick={onBack} data-testid="back-to-lists">← Lists</button>
           <div className="list-title-block">
             {editingName ? (
-              <form className="inline-form" onSubmit={async (e) => { e.preventDefault(); await renameList(db, listId, listName, profile.deviceId); setEditingName(false); }}>
+              <form className="inline-form" onSubmit={async (e) => { e.preventDefault(); await renameList(db, listId, listName, profile.deviceId); setEditingName(false); onChanged?.(); }}>
                 <input value={listName} onChange={(e) => setListName(e.target.value)} maxLength={120} data-testid="rename-list-input" autoFocus />
                 <button className="btn btn-primary" type="submit">Save</button>
               </form>
@@ -509,7 +510,7 @@ function ListScreen({ db, profile, account, config, list, listId, items, onBack,
               const url = `${base}#/join-list/${encodeURIComponent(listId)}/${encodeURIComponent(token)}`;
               setShareUrl(url); setShareQr(await makeQrDataUrl(url));
             }}>Share</button>
-            <button className="btn btn-danger btn-ghost" data-testid="archive-list" onClick={async () => { if (confirm(`Delete list "${list.name}"?`)) { await archiveList(db, listId, profile.deviceId); onBack(); } }}>Delete list</button>
+            <button className="btn btn-danger btn-ghost" data-testid="archive-list" onClick={async () => { if (confirm(`Delete list "${list.name}"?`)) { await archiveList(db, listId, profile.deviceId); onChanged?.(); onBack(); } }}>Delete list</button>
           </div>
         </div>
         {shareUrl && (
