@@ -10,14 +10,14 @@ export interface CompactionDecision {
   ackCount: number;
 }
 
-export function decideCompaction(items: ItemDoc[], acks: TombstoneAckDoc[], now = Date.now(), retentionMs = TOMBSTONE_RETENTION_MS): CompactionDecision[] {
+export function decideCompaction(items: ItemDoc[], acks: TombstoneAckDoc[], now = Date.now(), retentionMs = TOMBSTONE_RETENTION_MS, _activeDeviceIds?: string[]): CompactionDecision[] {
   return items
     .filter((i) => i.deleted && typeof i.deletedAt === 'number')
     .map((item) => {
       const itemAcks = acks.filter((a) => a.tombstoneId === item.id);
-      const ackCount = itemAcks.length;
-      const otherDeviceAcked = itemAcks.some((a) => a.deviceId !== item.updatedBy);
+      const ackCount = new Set(itemAcks.map((a) => a.deviceId)).size;
       const age = now - (item.deletedAt as number);
+      const otherDeviceAcked = itemAcks.some((a) => a.deviceId !== item.updatedBy);
       if (age >= retentionMs) return { id: item.id, purge: true, reason: 'eligible' as const, blockers: [], ackCount };
       if (otherDeviceAcked) return { id: item.id, purge: false, reason: 'acked' as const, blockers: [], ackCount };
       return { id: item.id, purge: false, reason: 'age' as const, blockers: [], ackCount };

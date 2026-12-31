@@ -761,7 +761,7 @@ function SettingsScreen({ db, profile, account, config, onConfigChange, onAccoun
       <section className="settings-section">
         <h3>Cleanup</h3>
         <p className="muted small">Deleted items are kept as tombstones for 30 days, then compacted automatically on startup. Items deleted less than 30 days ago are retained.</p>
-        <CleanupPanel db={db} onChanged={onChanged} />
+        <CleanupPanel db={db} account={account} onChanged={onChanged} />
       </section>
 
       <section className="settings-section">
@@ -911,21 +911,20 @@ function PairHostPanel({ db, profile, account, config, onAccountChange, onNotice
   );
 }
 
-function CleanupPanel({ db, onChanged }: { db: AppDatabase; onChanged?: () => void }) {
+function CleanupPanel({ db, account, onChanged }: { db: AppDatabase; account: StoredAccount | null; onChanged?: () => void }) {
   const [rows, setRows] = useState<Array<{ id: string; name: string; deletedAt: number; reason: string; ackCount: number; safe: boolean }>>([]);
   async function load() {
     const items = (await db.items.find().exec()).map((d:any)=>d.toJSON());
     const acks = (await db.tombstone_acks.find().exec()).map((d:any)=>d.toJSON());
-    const decisions = decideCompaction(items as any, acks as any, Date.now(), TOMBSTONE_RETENTION_MS);
+    const activeIds = account ? [...rosterOf(account.account).active.keys()] : undefined;
+    const decisions = decideCompaction(items as any, acks as any, Date.now(), TOMBSTONE_RETENTION_MS, activeIds);
     const map = new Map(items.map((i:any)=>[i.id,i]));
     const purged = new Set(JSON.parse(localStorage.getItem('shopping-purged-tombstones-v1') || '[]'));
     setRows(decisions.filter(d=>!d.purge && !purged.has(d.id)).map(d => { const it:any = map.get(d.id); return { id:d.id, name: it?.name ?? d.id, deletedAt: it?.deletedAt ?? 0, reason: d.reason, ackCount: d.ackCount, safe: d.reason === 'acked' }; }));
   }
-  async function deleteNow(id: string, force = false) {
+  async function deleteNow(id: string) {
     const row = rows.find(r=>r.id===id);
-    if (!row) return;
-    if (!force && !row.safe) return;
-    // force delete is explicit; confirmation handled by UI
+    if (!row || !row.safe) return;
     try { markPurged(id); } catch {}
     try { const key='shopping-purged-tombstones-v1'; const ids=new Set(JSON.parse(localStorage.getItem(key)||'[]')); ids.add(id); localStorage.setItem(key, JSON.stringify([...ids])); } catch {}
     const docs = await db.items.find({ selector: { id } }).exec();
@@ -943,7 +942,7 @@ function CleanupPanel({ db, onChanged }: { db: AppDatabase; onChanged?: () => vo
     <div data-testid="cleanup-panel">
       <div className="button-row"><button className="btn btn-ghost" onClick={load}>Refresh</button></div>
       {rows.length === 0 ? <p className="muted small">No pending deleted items.</p> : (
-        <ul className="device-list">{rows.map(r => <li key={r.id} className="device-row"><div className="device-main"><strong>{r.name}</strong><div className="muted small">Deleted {fmtTime(r.deletedAt)} · {r.safe ? `safe to delete (${r.ackCount} ack${r.ackCount===1?'':'s'})` : 'waiting 30 days / no sync ack yet'}</div></div><div className="button-row"><button className="btn btn-ghost btn-small" disabled={!r.safe} data-testid="cleanup-delete-now" onClick={()=>deleteNow(r.id,false)}>Delete now</button><button className="btn btn-danger btn-small" data-testid="cleanup-force-delete" onClick={()=>deleteNow(r.id,true)}>Force delete</button></div></li>)}</ul>
+        <ul className="device-list">{rows.map(r => <li key={r.id} className="device-row"><div className="device-main"><strong>{r.name}</strong><div className="muted small">Deleted {fmtTime(r.deletedAt)} · {r.safe ? `safe to delete (${r.ackCount} ack${r.ackCount===1?'':'s'})` : 'waiting 30 days / no sync ack yet'}</div></div><div className="button-row"><button className="btn btn-ghost btn-small" disabled={!r.safe} data-testid="cleanup-delete-now" onClick={()=>deleteNow(r.id)}>Delete now</button></div></li>)}</ul>
       )}
     </div>
   );
