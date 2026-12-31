@@ -924,14 +924,11 @@ function CleanupPanel({ db }: { db: AppDatabase }) {
     if (!row) return;
     if (!force && !row.safe) return;
     // force delete is explicit; confirmation handled by UI
+    try { markPurged(id); } catch {}
+    try { const key='shopping-purged-tombstones-v1'; const ids=new Set(JSON.parse(localStorage.getItem(key)||'[]')); ids.add(id); localStorage.setItem(key, JSON.stringify([...ids])); } catch {}
     const docs = await db.items.find({ selector: { id } }).exec();
     for (const doc of docs) {
-      try {
-        await doc.remove();
-      } catch {
-        // Already soft-deleted tombstone: purge from collection.
-        await db.items.bulkRemove([doc.primary]);
-      }
+      try { await doc.remove(); } catch { await db.items.bulkRemove([doc.primary]); }
     }
     await load();
   }
