@@ -294,6 +294,7 @@ export default function App() {
           onNotice={setNotice}
           onError={setError}
           onBack={() => nav('#/')}
+          onChanged={nudgeAutoSync}
         />
       )}
 
@@ -633,7 +634,7 @@ function ItemRow({ item, db, deviceId, accountId, onChanged }: { item: ItemDoc; 
   );
 }
 
-function SettingsScreen({ db, profile, account, config, onConfigChange, onAccountChange, onProfileChange, onNotice, onError, onBack }: { db: AppDatabase; profile: ProfileDoc; account: StoredAccount | null; config: LabConfig; onConfigChange: (c: LabConfig) => void; onAccountChange: (a: StoredAccount | null) => void; onProfileChange: (p: ProfileDoc) => void; onNotice: (m: string) => void; onError: (m: string) => void; onBack: () => void }) {
+function SettingsScreen({ db, profile, account, config, onConfigChange, onAccountChange, onProfileChange, onNotice, onError, onBack, onChanged }: { db: AppDatabase; profile: ProfileDoc; account: StoredAccount | null; config: LabConfig; onConfigChange: (c: LabConfig) => void; onAccountChange: (a: StoredAccount | null) => void; onProfileChange: (p: ProfileDoc) => void; onNotice: (m: string) => void; onError: (m: string) => void; onBack: () => void; onChanged?: () => void }) {
   const [deviceName, setDeviceName] = useState(profile.deviceName);
   const [reveal, setReveal] = useState(false);
   const [phrase, setPhrase] = useState('');
@@ -760,7 +761,7 @@ function SettingsScreen({ db, profile, account, config, onConfigChange, onAccoun
       <section className="settings-section">
         <h3>Cleanup</h3>
         <p className="muted small">Deleted items are kept as tombstones for 30 days, then compacted automatically on startup. Items deleted less than 30 days ago are retained.</p>
-        <CleanupPanel db={db} />
+        <CleanupPanel db={db} onChanged={onChanged} />
       </section>
 
       <section className="settings-section">
@@ -910,7 +911,7 @@ function PairHostPanel({ db, profile, account, config, onAccountChange, onNotice
   );
 }
 
-function CleanupPanel({ db }: { db: AppDatabase }) {
+function CleanupPanel({ db, onChanged }: { db: AppDatabase; onChanged?: () => void }) {
   const [rows, setRows] = useState<Array<{ id: string; name: string; deletedAt: number; reason: string; ackCount: number; safe: boolean }>>([]);
   async function load() {
     const items = (await db.items.find().exec()).map((d:any)=>d.toJSON());
@@ -931,6 +932,7 @@ function CleanupPanel({ db }: { db: AppDatabase }) {
       try { await doc.remove(); } catch { await db.items.bulkRemove([doc.primary]); }
     }
     await load();
+    onChanged?.();
   }
   useEffect(() => { void load(); }, []);
   return (
