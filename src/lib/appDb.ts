@@ -380,14 +380,26 @@ export interface SyncPayload {
   items: ItemDoc[];
 }
 
+const PURGED_KEY = 'shopping-purged-tombstones-v1';
+function getPurgedIds(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(PURGED_KEY) || '[]')); } catch { return new Set(); }
+}
+export function markPurged(id: string) {
+  const ids = getPurgedIds(); ids.add(id); localStorage.setItem(PURGED_KEY, JSON.stringify([...ids]));
+}
+export function isPurged(id: string) { return getPurgedIds().has(id); }
+
 export async function mergeSyncPayload(db: AppDatabase, payload: SyncPayload): Promise<void> {
+  const purged = getPurgedIds();
   for (const list of payload.lists) {
+    if (purged.has(list.id)) continue;
     const existing = await db.lists.findOne(list.id).exec();
     if (!existing) { await db.lists.insert(list).catch(() => {}); continue; }
     const cur = existing.toJSON() as ListDoc;
     if (list.updatedAt > cur.updatedAt) await existing.patch(list);
   }
   for (const item of payload.items) {
+    if (purged.has(item.id)) continue;
     const existing = await db.items.findOne(item.id).exec();
     if (!existing) { await db.items.insert(item).catch(() => {}); continue; }
     const cur = existing.toJSON() as ItemDoc;

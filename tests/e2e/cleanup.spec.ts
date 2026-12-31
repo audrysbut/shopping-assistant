@@ -45,3 +45,43 @@ test('cleanup: delete now is disabled when item has no sync ack', async ({ brows
   await expect(page.getByTestId('cleanup-delete-now')).toBeDisabled();
   await ctx.close();
 });
+
+test('cleanup: force delete stays deleted after refresh when other device still has tombstone', async ({ browser }) => {
+  test.setTimeout(120000);
+  const laptopCtx = await newLabContext(browser);
+  const laptop = await laptopCtx.newPage();
+  await onboard(laptop, 'Laptop');
+  await laptop.getByRole('button', { name: 'Add device (pairing code)' }).click();
+  const pairUrl = await laptop.locator('[data-testid="pair-host-panel"] input').inputValue();
+  const phoneCtx = await newLabContext(browser);
+  const phone = await phoneCtx.newPage();
+  await phone.goto(pairUrl);
+  await phone.getByRole('button', { name: 'Request pairing' }).click();
+  await expect(laptop.getByText('Pairing request received.')).toBeVisible({ timeout: 20000 });
+  await laptop.getByRole('button', { name: 'Approve pairing', exact: true }).click();
+  await expect(phone.getByText('Shopping lists')).toBeVisible({ timeout: 20000 });
+
+  await laptop.getByRole('button', { name: '← Back' }).click();
+  await laptop.getByTestId('new-list-name').fill('Groceries');
+  await laptop.getByTestId('create-list').click();
+  await laptop.getByTestId('item-name-input').fill('Milk');
+  await laptop.getByTestId('add-item').click();
+  await expect(phone.getByTestId('list-card').filter({ hasText: 'Groceries' })).toBeVisible({ timeout: 45000 });
+
+  await laptop.getByTestId('delete-item').click();
+  await phone.goto('/#/'); // ensure sync
+  await phone.getByTestId('list-card').filter({ hasText: 'Groceries' }).click();
+  await expect(phone.getByTestId('items-empty')).toBeVisible({ timeout: 45000 });
+
+  await phone.getByTestId('open-settings').click();
+  await expect(phone.getByTestId('cleanup-panel')).toContainText('Milk');
+  await phone.getByTestId('cleanup-force-delete').click();
+  await expect(phone.getByTestId('cleanup-panel')).toContainText('No pending deleted items');
+
+  await phone.reload();
+  await phone.getByTestId('open-settings').click();
+  await expect(phone.getByTestId('cleanup-panel')).toContainText('No pending deleted items', { timeout: 20000 });
+
+  await phoneCtx.close();
+  await laptopCtx.close();
+});

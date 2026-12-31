@@ -48,6 +48,7 @@ import {
 } from './lib/accountStore';
 import { buildIceServers, defaultConfig, loadConfig, saveConfig, type LabConfig } from './lib/config';
 import { compactDeletedItems, decideCompaction, recordTombstoneAck, TOMBSTONE_RETENTION_MS } from './lib/compaction';
+import { markPurged } from './lib/appDb';
 import { createInvitePayload, inviteLink, isInviteExpired, parseInviteInput, type InvitePayload } from './lib/invite';
 import { hexToBytes, sha256HexOf, signText, verifyText } from './lib/protocol/crypto';
 import { rosterOf } from './lib/protocol/roster';

@@ -1,4 +1,4 @@
-import type { AppDatabase, ItemDoc, TombstoneAckDoc } from './appDb';
+import { markPurged, type AppDatabase, type ItemDoc, type TombstoneAckDoc } from './appDb';
 
 export const TOMBSTONE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -45,6 +45,7 @@ export async function compactDeletedItems(db: AppDatabase, now = Date.now(), ret
     const doc = await db.items.findOne(item.id).exec();
     if (doc) {
       try { await doc.remove(); } catch { await db.items.bulkRemove([doc.primary]); }
+      markPurged(item.id);
       purged.push(item.id);
     }
   }
