@@ -16,9 +16,10 @@ export function decideCompaction(items: ItemDoc[], acks: TombstoneAckDoc[], now 
     .map((item) => {
       const itemAcks = acks.filter((a) => a.tombstoneId === item.id);
       const ackCount = itemAcks.length;
+      const otherDeviceAcked = itemAcks.some((a) => a.deviceId !== item.updatedBy);
       const age = now - (item.deletedAt as number);
       if (age >= retentionMs) return { id: item.id, purge: true, reason: 'eligible' as const, blockers: [], ackCount };
-      if (ackCount > 0) return { id: item.id, purge: false, reason: 'acked' as const, blockers: [], ackCount };
+      if (otherDeviceAcked) return { id: item.id, purge: false, reason: 'acked' as const, blockers: [], ackCount };
       return { id: item.id, purge: false, reason: 'age' as const, blockers: [], ackCount };
     });
 }

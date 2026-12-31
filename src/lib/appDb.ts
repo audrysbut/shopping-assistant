@@ -317,11 +317,15 @@ export async function patchItem(
   await doc.patch(next);
 }
 
-export async function deleteItem(db: AppDatabase, itemId: string, deviceId: string): Promise<void> {
+export async function deleteItem(db: AppDatabase, itemId: string, deviceId: string, accountId = ''): Promise<void> {
   const doc = await db.items.findOne(itemId).exec();
   if (!doc) return;
   const now = Date.now();
   await doc.patch({ deleted: true, deletedAt: now, updatedAt: now, updatedBy: deviceId });
+  const item = doc.toJSON() as ItemDoc;
+  const ackId = `${itemId}:${deviceId}`;
+  const ack = await db.tombstone_acks.findOne(ackId).exec();
+  if (!ack) await db.tombstone_acks.insert({ id: ackId, tombstoneId: itemId, listId: item.listId, accountId, deviceId, ackedAt: now }).catch(() => {});
 }
 
 export function subscribeLists(db: AppDatabase, cb: (lists: ListDoc[]) => void): () => void {
@@ -389,7 +393,7 @@ export function markPurged(id: string) {
 }
 export function isPurged(id: string) { return getPurgedIds().has(id); }
 
-export async function mergeSyncPayload(db: AppDatabase, payload: SyncPayload): Promise<void> {
+export async function mergeSyncPayload(db: AppDatabase, payload: SyncPayload, local?: { accountId: string; deviceId: string }): Promise<void> {
   const purged = getPurgedIds();
   for (const list of payload.lists) {
     if (purged.has(list.id)) continue;
@@ -401,9 +405,16 @@ export async function mergeSyncPayload(db: AppDatabase, payload: SyncPayload): P
   for (const item of payload.items) {
     if (purged.has(item.id)) continue;
     const existing = await db.items.findOne(item.id).exec();
-    if (!existing) { await db.items.insert(item).catch(() => {}); continue; }
-    const cur = existing.toJSON() as ItemDoc;
-    if (item.updatedAt > cur.updatedAt) await existing.patch(item);
+    if (!existing) { await db.items.insert(item).catch(() => {}); }
+    else {
+      const cur = existing.toJSON() as ItemDoc;
+      if (item.updatedAt > cur.updatedAt) await existing.patch(item);
+    }
+    if (item.deleted && local) {
+      const ackId = `${item.id}:${local.deviceId}`;
+      const ack = await db.tombstone_acks.findOne(ackId).exec();
+      if (!ack) await db.tombstone_acks.insert({ id: ackId, tombstoneId: item.id, listId: item.listId, accountId: local.accountId, deviceId: local.deviceId, ackedAt: Date.now() }).catch(() => {});
+    }
   }
 }
 

@@ -193,7 +193,7 @@ export default function App() {
           const blockedListIds = new Set<string>(memberships.filter((m:any)=>m.accountId===profile.accountId && m.status==='removed').map((m:any)=>String(m.listId)));
           const lists = (payload.lists ?? []).filter((l:any)=>!blockedListIds.has(l.id));
           const items = (payload.items ?? []).filter((i:any)=>!blockedListIds.has(i.listId));
-          await mergeSyncPayload(db, { lists, items });
+          await mergeSyncPayload(db, { lists, items }, { accountId: profile.accountId, deviceId: profile.deviceId });
           for (const m of memberships) try { await upsertMembership(db, m); } catch {}
           if (payload.listMeta) for (const meta of payload.listMeta) { try { const ex = await db.list_meta.findOne(meta.id).exec(); if (ex) await ex.patch(meta); else await db.list_meta.insert(meta); } catch {} }
           let merged = null; try { merged = mergeIncomingAccountState({ ops: payload.accountOps ?? [], heartbeats: payload.heartbeats ?? [] }); } catch {}
@@ -498,7 +498,7 @@ function ListScreen({ db, profile, account, config, list, listId, items, onBack,
                     } else if (payload?.kind === 'sync') {
                       const approved = (shareSessionRef.current as any)?._approvedAccountId;
                       if (!approved || payload.accountId !== approved) return;
-                      await mergeSyncPayload(db, { lists: payload.lists ?? [], items: payload.items ?? [] });
+                      await mergeSyncPayload(db, { lists: payload.lists ?? [], items: payload.items ?? [] }, { accountId: profile.accountId, deviceId: profile.deviceId });
                       mergeIncomingAccountState({ ops: payload.accountOps ?? [], heartbeats: payload.heartbeats ?? [] });
                       onNotice('Sync data received.');
                     }
@@ -585,16 +585,16 @@ function ListScreen({ db, profile, account, config, list, listId, items, onBack,
       <section className="card">
         {items.length === 0 && <p className="muted" data-testid="items-empty">No items yet. Add your first item above.</p>}
         <ul className="items-list" data-testid="items-list">
-          {remaining.map((item) => <ItemRow key={item.id} item={item} db={db} deviceId={profile.deviceId} onChanged={onChanged} />)}
+          {remaining.map((item) => <ItemRow key={item.id} item={item} db={db} deviceId={profile.deviceId} accountId={profile.accountId} onChanged={onChanged} />)}
           {done.length > 0 && <li className="items-divider"><span>Done</span></li>}
-          {done.map((item) => <ItemRow key={item.id} item={item} db={db} deviceId={profile.deviceId} onChanged={onChanged} />)}
+          {done.map((item) => <ItemRow key={item.id} item={item} db={db} deviceId={profile.deviceId} accountId={profile.accountId} onChanged={onChanged} />)}
         </ul>
       </section>
     </main>
   );
 }
 
-function ItemRow({ item, db, deviceId, onChanged }: { item: ItemDoc; db: AppDatabase; deviceId: string; onChanged?: () => void }) {
+function ItemRow({ item, db, deviceId, accountId, onChanged }: { item: ItemDoc; db: AppDatabase; deviceId: string; accountId: string; onChanged?: () => void }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(item.name);
   const [qty, setQty] = useState(item.quantity);
@@ -627,7 +627,7 @@ function ItemRow({ item, db, deviceId, onChanged }: { item: ItemDoc; db: AppData
       {item.note && <span className="item-note muted small">{item.note}</span>}
       <div className="item-actions">
         <button className="icon-btn" aria-label="Edit" onClick={() => setEditing(true)} data-testid="edit-item"><Icon name="settings" size={15} /></button>
-        <button className="icon-btn danger" aria-label="Delete" onClick={async () => { await deleteItem(db, item.id, deviceId); onChanged?.(); }} data-testid="delete-item">×</button>
+        <button className="icon-btn danger" aria-label="Delete" onClick={async () => { await deleteItem(db, item.id, deviceId, accountId); onChanged?.(); }} data-testid="delete-item">×</button>
       </div>
     </li>
   );
@@ -827,7 +827,7 @@ function JoinListScreen({ db, profile, account, config, listId, token, onDone, o
           if (payload?.kind === 'approval' && payload.listId === listId) {
             const myMembership = (payload.memberships ?? []).find((m:any) => m.listId === listId && m.accountId === profile.accountId);
             if (myMembership && myMembership.status === 'removed') throw new Error('Access denied: membership was removed.');
-            await mergeSyncPayload(db, { lists: payload.lists ?? [], items: payload.items ?? [] });
+            await mergeSyncPayload(db, { lists: payload.lists ?? [], items: payload.items ?? [] }, { accountId: profile.accountId, deviceId: profile.deviceId });
             for (const m of (payload.memberships ?? [])) await upsertMembership(db, m);
             if (payload.listMeta) for (const meta of payload.listMeta) { const ex = await db.list_meta.findOne(meta.id).exec(); if (ex) await ex.patch(meta); else await db.list_meta.insert(meta).catch(()=>{}); }
             mergeIncomingAccountState({ ops: payload.accountOps ?? [], heartbeats: payload.heartbeats ?? [] });
@@ -917,7 +917,7 @@ function CleanupPanel({ db }: { db: AppDatabase }) {
     const acks = (await db.tombstone_acks.find().exec()).map((d:any)=>d.toJSON());
     const decisions = decideCompaction(items as any, acks as any, Date.now(), TOMBSTONE_RETENTION_MS);
     const map = new Map(items.map((i:any)=>[i.id,i]));
-    setRows(decisions.filter(d=>!d.purge).map(d => { const it:any = map.get(d.id); return { id:d.id, name: it?.name ?? d.id, deletedAt: it?.deletedAt ?? 0, reason: d.reason, ackCount: d.ackCount, safe: d.ackCount > 0 }; }));
+    setRows(decisions.filter(d=>!d.purge).map(d => { const it:any = map.get(d.id); return { id:d.id, name: it?.name ?? d.id, deletedAt: it?.deletedAt ?? 0, reason: d.reason, ackCount: d.ackCount, safe: d.reason === 'acked' }; }));
   }
   async function deleteNow(id: string, force = false) {
     const row = rows.find(r=>r.id===id);
@@ -978,7 +978,7 @@ function SyncPanel({ db, profile, account, config, onAccountChange, onNotice, on
       const blockedListIds = new Set<string>(memberships.filter((m:any)=>m.accountId===profile.accountId && m.status==='removed').map((m:any)=>String(m.listId)));
       const lists = (payload.lists ?? []).filter((l:any)=>!blockedListIds.has(l.id));
       const items = (payload.items ?? []).filter((i:any)=>!blockedListIds.has(i.listId));
-      await mergeSyncPayload(db, { lists, items });
+      await mergeSyncPayload(db, { lists, items }, { accountId: profile.accountId, deviceId: profile.deviceId });
       for (const m of memberships) try { await upsertMembership(db, m); } catch {}
       if (payload.listMeta) for (const meta of payload.listMeta) { try { const ex = await db.list_meta.findOne(meta.id).exec(); if (ex) await ex.patch(meta); else await db.list_meta.insert(meta); } catch {} }
       for (const ack of (payload.tombstoneAcks ?? [])) { try { await recordTombstoneAck(db, ack.tombstoneId, ack.listId, ack.accountId ?? '', ack.deviceId, ack.ackedAt); } catch {} }
