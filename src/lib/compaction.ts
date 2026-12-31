@@ -43,7 +43,10 @@ export async function compactDeletedItems(db: AppDatabase, now = Date.now(), ret
     if (!decision.purge) { retained.push({ id: item.id, reason: decision.reason === 'age' ? 'age' : 'missing-ack', blockers: decision.blockers }); continue; }
     await recordTombstoneAck(db, item.id, item.listId, '', item.updatedBy, now);
     const doc = await db.items.findOne(item.id).exec();
-    if (doc) { await doc.remove(); purged.push(item.id); }
+    if (doc) {
+      try { await doc.remove(); } catch { await db.items.bulkRemove([doc.primary]); }
+      purged.push(item.id);
+    }
   }
   return { purged, retained };
 }

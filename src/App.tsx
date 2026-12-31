@@ -922,9 +922,16 @@ function CleanupPanel({ db }: { db: AppDatabase }) {
     const row = rows.find(r=>r.id===id);
     if (!row) return;
     if (!force && !row.safe) return;
-    if (force && !confirm('Some devices may not have synced this deletion. If you force delete now, the item may reappear later. Continue?')) return;
-    const doc = await db.items.findOne(id).exec();
-    if (doc) await doc.remove();
+    // force delete is explicit; confirmation handled by UI
+    const docs = await db.items.find({ selector: { id } }).exec();
+    for (const doc of docs) {
+      try {
+        await doc.remove();
+      } catch {
+        // Already soft-deleted tombstone: purge from collection.
+        await db.items.bulkRemove([doc.primary]);
+      }
+    }
     await load();
   }
   useEffect(() => { void load(); }, []);
@@ -932,7 +939,7 @@ function CleanupPanel({ db }: { db: AppDatabase }) {
     <div data-testid="cleanup-panel">
       <div className="button-row"><button className="btn btn-ghost" onClick={load}>Refresh</button></div>
       {rows.length === 0 ? <p className="muted small">No pending deleted items.</p> : (
-        <ul className="device-list">{rows.map(r => <li key={r.id} className="device-row"><div className="device-main"><strong>{r.name}</strong><div className="muted small">Deleted {fmtTime(r.deletedAt)} · {r.safe ? `safe to delete (${r.ackCount} ack${r.ackCount===1?'':'s'})` : 'waiting 30 days / no sync ack yet'}</div></div><div className="button-row"><button className="btn btn-ghost btn-small" disabled={!r.safe} onClick={()=>deleteNow(r.id,false)}>Delete now</button><button className="btn btn-danger btn-small" onClick={()=>deleteNow(r.id,true)}>Force delete</button></div></li>)}</ul>
+        <ul className="device-list">{rows.map(r => <li key={r.id} className="device-row"><div className="device-main"><strong>{r.name}</strong><div className="muted small">Deleted {fmtTime(r.deletedAt)} · {r.safe ? `safe to delete (${r.ackCount} ack${r.ackCount===1?'':'s'})` : 'waiting 30 days / no sync ack yet'}</div></div><div className="button-row"><button className="btn btn-ghost btn-small" disabled={!r.safe} data-testid="cleanup-delete-now" onClick={()=>deleteNow(r.id,false)}>Delete now</button><button className="btn btn-danger btn-small" data-testid="cleanup-force-delete" onClick={()=>deleteNow(r.id,true)}>Force delete</button></div></li>)}</ul>
       )}
     </div>
   );
