@@ -12,7 +12,7 @@ function item(overrides: Partial<ItemDoc> = {}): ItemDoc {
 describe('tombstone compaction', () => {
   it('keeps deleted items younger than 30 days', () => {
     const decisions = decideCompaction([item({ deletedAt: 1000 })], [], 1000 + TOMBSTONE_RETENTION_MS - 1);
-    expect(decisions).toEqual([{ id: 'i1', purge: false, reason: 'age', blockers: [] }]);
+    expect(decisions).toEqual([{ id: 'i1', purge: false, reason: 'age', blockers: [], ackCount: 0 }]);
   });
 
   it('purges deleted items at or after 30 days', () => {

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shopping Assistant — How It Works</title>
+  <style>
+    :root { --bg:#fbfaf7; --ink:#1f2a1f; --muted:#5a6658; --line:#d9ddd4; --card:#ffffff; --accent:#2f6b4f; --warn:#8a4b00; --code:#f3f5f1; }
+    body { margin:0; font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+    main { max-width:980px; margin:0 auto; padding:32px 20px 64px; }
+    h1,h2,h3 { line-height:1.2; margin:0 0 12px; }
+    h1 { font-size:2rem; margin-bottom:8px; }
+    h2 { font-size:1.35rem; margin-top:36px; padding-top:8px; border-top:1px solid var(--line); }
+    h3 { font-size:1.05rem; margin-top:20px; }
+    p,li { color:#2a3329; }
+    .muted { color:var(--muted); }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin:14px 0; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+    code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:0.92em; }
+    code { background:var(--code); padding:1px 5px; border-radius:4px; }
+    pre { background:#1f2a1f; color:#eef3ea; padding:14px; border-radius:10px; overflow:auto; }
+    pre code { background:transparent; padding:0; color:inherit; }
+    table { width:100%; border-collapse:collapse; margin:10px 0; font-size:0.95rem; }
+    th,td { text-align:left; vertical-align:top; padding:8px 10px; border-bottom:1px solid var(--line); }
+    th { color:var(--muted); font-weight:600; }
+    .pill { display:inline-block; padding:2px 8px; border-radius:999px; background:#e8f1ea; color:var(--accent); font-size:0.82rem; font-weight:600; }
+    .warn { background:#fff7e8; border:1px solid #f0dfb8; color:#6a3d00; padding:12px 14px; border-radius:10px; }
+    .ok { background:#eef7f1; border:1px solid #cfe3d3; padding:12px 14px; border-radius:10px; }
+    svg { max-width:100%; height:auto; display:block; margin:10px 0; }
+    a { color:var(--accent); }
+    ul { padding-left:20px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Shopping Assistant — How It Works</h1>
+  <p class="muted">Developer guide to the codebase, data model, and sync protocol. This describes the current implementation (as of the code in this repo), including known rough edges.</p>
+
+  <div class="card">
+    <strong>Big picture</strong>
+    <p>This is a local-first PWA. There is no app backend/database. Each device stores data in browser IndexedDB (via RxDB). Devices sync directly with each other over WebRTC data channels. Nostr relays are used only as a signaling/rendezvous transport (to exchange WebRTC offers/answers/ICE and auto-sync presence). List data is sent over the WebRTC data channel after connection.</p>
+  </div>
+
+  <h2>1. Stack and entry points</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>Runtime</h3>
+      <ul>
+        <li>Bun + Vite + React + TypeScript</li>
+        <li>RxDB + Dexie (IndexedDB) for local storage</li>
+        <li><code>nostr-tools</code> for relay messages / signing / NIP-44</li>
+        <li>Browser WebRTC (<code>RTCPeerConnection</code>) for peer data</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Main files</h3>
+      <table>
+        <tr><th>File</th><th>Role</th></tr>
+        <tr><td><code>src/App.tsx</code></td><td>UI, routes, onboarding, lists, share/pair screens, wiring</td></tr>
+        <tr><td><code>src/lib/appDb.ts</code></td><td>RxDB schema + CRUD + sync payload merge</td></tr>
+        <tr><td><code>src/lib/appSync.ts</code></td><td>WebRTC session (offer/answer/ICE, data channel, snapshots)</td></tr>
+        <tr><td><code>src/lib/autoSync.ts</code></td><td>Automatic rendezvous/presence + reconnect while app is open</td></tr>
+        <tr><td><code>src/lib/relayPool.ts</code></td><td>Minimal Nostr relay pool (REQ/EVENT)</td></tr>
+        <tr><td><code>src/lib/accountStore.ts</code></td><td>Local account/device keys, roster ops, heartbeats</td></tr>
+        <tr><td><code>src/lib/protocol/*</code></td><td>Crypto/roster/membership protocol model (partially wired)</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2>2. Local data model</h2>
+  <p>Everything is stored locally in RxDB collections (see <code>src/lib/appDb.ts</code>). The app works offline because reads/writes go to IndexedDB first.</p>
+  <table>
+    <tr><th>Collection</th><th>Purpose</th></tr>
+    <tr><td><code>profile</code></td><td>Local identity record: <code>accountId</code>, <code>deviceId</code>, device name, recovery phrase hash.</td></tr>
+    <tr><td><code>lists</code></td><td>Shopping lists (name, timestamps, archived).</td></tr>
+    <tr><td><code>items</code></td><td>List items (name, qty, note, checked, deleted tombstone fields).</td></tr>
+    <tr><td><code>list_meta</code></td><td>Sharing metadata (owner, epoch, pendingRotation) — groundwork.</td></tr>
+    <tr><td><code>memberships</code></td><td>Per-list account membership/role/status.</td></tr>
+    <tr><td><code>tombstone_acks</code></td><td>Deletion acknowledgements (used by compaction path).</td></tr>
+    <tr><td><code>invites</code></td><td>Invite records.</td></tr>
+  </table>
+
+  <div class="card">
+    <h3>Merge rule (current)</h3>
+    <p><code>mergeSyncPayload()</code> merges by document id. For both lists and items it uses <strong>last-write-wins by <code>updatedAt</code></strong> (newer <code>updatedAt</code> patches local doc). Items are soft-deleted (<code>deleted=true</code>, <code>deletedAt</code>) and hidden from normal queries. Compaction removes old deleted tombstones (<code>src/lib/compaction.ts</code>).</p>
+    <p class="warn"><strong>Important limitation:</strong> this is a simple LWW merge, not a full field-level CRDT. Concurrent edits to different fields of the same item can lose one side’s field update if timestamps differ.</p>
+  </div>
+
+  <h2>3. Identity and device pairing</h2>
+  <p>Identity is local (no login server). <code>accountStore.ts</code> keeps account/device keys in local storage; <code>profile</code> keeps the app-facing IDs.</p>
+  <ul>
+    <li><strong>Onboarding</strong> creates a local account/device (or restores from encrypted backup).</li>
+    <li><strong>Pairing code</strong> (Settings → Add device): host starts a WebRTC session and shows a join link/QR. Joiner requests pairing; host approves and sends account package + roster update.</li>
+    <li><strong>Backup restore</strong> can also move an account to another device (easy path), but cloning the same identity is not ideal for auto-sync device distinction.</li>
+  </ul>
+
+  <h2>4. How sync works (transport)</h2>
+  <p>Sync has two layers: <strong>signaling</strong> (how peers find/connect) and <strong>data channel</strong> (how data is exchanged).</p>
+
+  <svg viewBox="0 0 920 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sync flow">
+    <defs><marker id="a" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#2f6b4f"/></marker></defs>
+    <rect x="20" y="30" width="180" height="70" rx="10" fill="#fff" stroke="#9bb5a5"/>
+    <text x="110" y="58" text-anchor="middle" font-size="14" font-family="system-ui">Device A</text>
+    <text x="110" y="80" text-anchor="middle" font-size="12" fill="#5a6658" font-family="system-ui">RxDB + AutoSync</text>
+    <rect x="370" y="30" width="180" height="70" rx="10" fill="#fff" stroke="#9bb5a5"/>
+    <text x="460" y="58" text-anchor="middle" font-size="14" font-family="system-ui">Nostr relay(s)</text>
+    <text x="460" y="80" text-anchor="middle" font-size="12" fill="#5a6658" font-family="system-ui">signaling / presence</text>
+    <rect x="720" y="30" width="180" height="70" rx="10" fill="#fff" stroke="#9bb5a5"/>
+    <text x="810" y="58" text-anchor="middle" font-size="14" font-family="system-ui">Device B</text>
+    <text x="810" y="80" text-anchor="middle" font-size="12" fill="#5a6658" font-family="system-ui">RxDB + AutoSync</text>
+    <line x1="200" y1="55" x2="370" y2="55" stroke="#2f6b4f" stroke-width="2" marker-end="url(#a)"/>
+    <line x1="720" y1="75" x2="550" y2="75" stroke="#2f6b4f" stroke-width="2" marker-end="url(#a)"/>
+    <text x="285" y="48" text-anchor="middle" font-size="11" fill="#5a6658" font-family="system-ui">publish invite/presence</text>
+    <text x="635" y="95" text-anchor="middle" font-size="11" fill="#5a6658" font-family="system-ui">read invite/presence</text>
+    <path d="M110 100 C 180 180, 740 180, 810 100" fill="none" stroke="#2f6b4f" stroke-width="2.5" marker-end="url(#a)"/>
+    <path d="M810 100 C 740 200, 180 200, 110 100" fill="none" stroke="#2f6b4f" stroke-width="2.5" marker-end="url(#a)"/>
+    <text x="460" y="170" text-anchor="middle" font-size="13" fill="#1f2a1f" font-family="system-ui">WebRTC data channel (direct P2P when possible)</text>
+    <text x="460" y="210" text-anchor="middle" font-size="12" fill="#5a6658" font-family="system-ui">sync payload: lists, items, memberships, meta, roster ops, heartbeats, acks</text>
+  </svg>
+
+  <h3>4.1 WebRTC session (<code>src/lib/appSync.ts</code>)</h3>
+  <ol>
+    <li><strong>Host</strong> creates an invite (<code>createInvitePayload</code>) containing invite id, host Nostr pubkey, relay list, expiry.</li>
+    <li>Host subscribes to Nostr topic for that invite id and waits.</li>
+    <li><strong>Guest</strong> opens invite and publishes encrypted <code>hello</code> (NIP-44) to host.</li>
+    <li>Host creates <code>RTCPeerConnection</code>, data channel, SDP offer; sends it via Nostr.</li>
+    <li>Guest sets remote offer, creates answer, sends answer.</li>
+    <li>Both sides exchange ICE candidates over Nostr.</li>
+    <li>When data channel opens, both sides send a snapshot payload (<code>getPayload()</code>) and then exchange updates.</li>
+  </ol>
+  <p>Transport details: STUN by default, optional TURN in settings. Nostr messages are signed and encrypted (NIP-44) for the peer pubkey; actual list data goes over the WebRTC data channel.</p>
+
+  <h3>4.2 Sync payload</h3>
+  <p>The payload is JSON (<code>SyncWirePayload</code> in <code>appSync.ts</code>). Current fields include:</p>
+  <pre><code>{
+  kind: 'sync' | 'join-request' | 'approval' | 'denied' | 'pair-request' | 'pair-approval' | ...,
+  lists, items, memberships, listMeta,
+  accountOps, heartbeats, tombstoneAcks,
+  sentAt, deviceId, accountId,
+  signPublicKey, signature   // optional integrity check
+}</code></pre>
+  <p>Receiver validates basic shape/account and then merges into local RxDB. For removed memberships, blocked list data is filtered out.</p>
+
+  <h2>5. Automatic sync (while app is open)</h2>
+  <p><code>src/lib/autoSync.ts</code> runs when profile/account is loaded.</p>
+  <div class="card">
+    <h3>What it does</h3>
+    <ul>
+      <li>Starts a host WebRTC session and publishes presence every ~5s.</li>
+      <li>Subscribes to Nostr presence topics for same account and shared lists.</li>
+      <li>When it sees another device’s presence, uses a deterministic rule to avoid both sides joining: the “larger” device ID joins the “smaller” device’s invite.</li>
+      <li>On connect, snapshot is sent; on local changes/nudges, payload is pushed again.</li>
+      <li>On timer/online/visibility changes, it kicks reconnect logic.</li>
+    </ul>
+  </div>
+  <div class="warn">
+    <strong>Limitations:</strong> works only while app is open on both devices and network is reachable. No true background sync when app is closed. Public relays/STUN may be unreliable on some networks (no TURN configured by default).
+  </div>
+
+  <h2>6. Share flow (cross-account)</h2>
+  <ol>
+    <li>Owner clicks <strong>Share</strong> on a list. App creates an invite URL (<code>#/join-list/&lt;listId&gt;/&lt;token&gt;</code>) and starts hosting a session.</li>
+    <li>Guest opens link, requests access; request is sent over the data channel.</li>
+    <li>Owner approves; owner sends list/items/memberships/meta snapshot.</li>
+    <li>Guest merges data locally.</li>
+    <li>After that, auto-sync (shared-list lane) should keep updates flowing while both are online.</li>
+  </ol>
+  <p class="warn"><strong>Current security state:</strong> membership/approval checks exist in the app flow, but full epoch key wrapping/rotation crypto enforcement is not fully wired. Treat this as functional sharing, not final cryptographic isolation.</p>
+
+  <h2>7. Reconnection</h2>
+  <ul>
+    <li><strong>Manual sync</strong>: user creates/joins a fresh invite.</li>
+    <li><strong>Auto-sync</strong>: periodic kick + online/visibility listeners recreate host/pool as needed and rejoin peers.</li>
+    <li><strong>After refresh</strong>: app reloads local DB, starts AutoSyncManager again, republishes presence, reconnects, then snapshot/push brings missed changes.</li>
+    <li><strong>Offline edits</strong>: saved locally first; merged when a session reconnects.</li>
+  </ul>
+
+  <h2>8. Known gaps / where to be careful</h2>
+  <ul>
+    <li>Auto-sync is a first-pass rendezvous implementation; real-world relay/NAT timing can still cause misses.</li>
+    <li>Merge is LWW by <code>updatedAt</code>, not field-level CRDT.</li>
+    <li>Epoch key wrapping/rotation, full challenge-response auth, live revocation wipe on reconnect, and ack-gated multi-device compaction are incomplete.</li>
+    <li>Deleted items are tombstoned and compacted by age; multi-device ack gating is not fully enforced.</li>
+    <li>Service worker caches app shell; after deploy, clients may need refresh/reopen.</li>
+  </ul>
+
+  <h2>9. Debugging checklist</h2>
+  <table>
+    <tr><th>Symptom</th><th>Check</th></tr>
+    <tr><td>No auto-sync</td><td>Both apps open/online? Different device identities? <code>Sync:</code> status? Console errors? Manual sync works?</td></tr>
+    <tr><td>Connected but no data</td><td>Check payload logs/errors, <code>getPayload/onPayload</code>, accountId/membership filters, blocked list removal.</td></tr>
+    <tr><td>After refresh no catch-up</td><td>AutoSyncManager restart, pool recreation, presence publish, reconnect, snapshot/push.</td></tr>
+    <tr><td>Share works once only</td><td>Expected before ongoing shared-list auto-sync; now should auto-sync if both online.</td></tr>
+  </table>
+
+  <p class="muted">Key tests to read: <code>tests/e2e/app.spec.ts</code>, <code>tests/e2e/share.spec.ts</code>, <code>tests/e2e/shared-autosync.spec.ts</code>, <code>tests/e2e/pairing-sync.spec.ts</code>, <code>tests/e2e/reconnect-sync.spec.ts</code>, <code>tests/e2e/offline-two-lists.spec.ts</code>.</p>
+</main>
+</body>
+</html>

@@ -910,20 +910,29 @@ function PairHostPanel({ db, profile, account, config, onAccountChange, onNotice
 }
 
 function CleanupPanel({ db }: { db: AppDatabase }) {
-  const [rows, setRows] = useState<Array<{ id: string; name: string; deletedAt: number; reason: string }>>([]);
+  const [rows, setRows] = useState<Array<{ id: string; name: string; deletedAt: number; reason: string; ackCount: number; safe: boolean }>>([]);
   async function load() {
     const items = (await db.items.find().exec()).map((d:any)=>d.toJSON());
     const acks = (await db.tombstone_acks.find().exec()).map((d:any)=>d.toJSON());
     const decisions = decideCompaction(items as any, acks as any, Date.now(), TOMBSTONE_RETENTION_MS);
     const map = new Map(items.map((i:any)=>[i.id,i]));
-    setRows(decisions.filter(d=>!d.purge).map(d => { const it:any = map.get(d.id); return { id:d.id, name: it?.name ?? d.id, deletedAt: it?.deletedAt ?? 0, reason: d.reason }; }));
+    setRows(decisions.filter(d=>!d.purge).map(d => { const it:any = map.get(d.id); return { id:d.id, name: it?.name ?? d.id, deletedAt: it?.deletedAt ?? 0, reason: d.reason, ackCount: d.ackCount, safe: d.ackCount > 0 }; }));
+  }
+  async function deleteNow(id: string, force = false) {
+    const row = rows.find(r=>r.id===id);
+    if (!row) return;
+    if (!force && !row.safe) return;
+    if (force && !confirm('Some devices may not have synced this deletion. If you force delete now, the item may reappear later. Continue?')) return;
+    const doc = await db.items.findOne(id).exec();
+    if (doc) await doc.remove();
+    await load();
   }
   useEffect(() => { void load(); }, []);
   return (
     <div data-testid="cleanup-panel">
-      <button className="btn btn-ghost" onClick={load}>Refresh</button>
+      <div className="button-row"><button className="btn btn-ghost" onClick={load}>Refresh</button></div>
       {rows.length === 0 ? <p className="muted small">No pending deleted items.</p> : (
-        <ul className="device-list">{rows.map(r => <li key={r.id} className="device-row"><div className="device-main"><strong>{r.name}</strong><div className="muted small">Deleted {fmtTime(r.deletedAt)} · {r.reason === 'age' ? 'waiting 30 days' : r.reason}</div></div></li>)}</ul>
+        <ul className="device-list">{rows.map(r => <li key={r.id} className="device-row"><div className="device-main"><strong>{r.name}</strong><div className="muted small">Deleted {fmtTime(r.deletedAt)} · {r.safe ? `safe to delete (${r.ackCount} ack${r.ackCount===1?'':'s'})` : 'waiting 30 days / no sync ack yet'}</div></div><div className="button-row"><button className="btn btn-ghost btn-small" disabled={!r.safe} onClick={()=>deleteNow(r.id,false)}>Delete now</button><button className="btn btn-danger btn-small" onClick={()=>deleteNow(r.id,true)}>Force delete</button></div></li>)}</ul>
       )}
     </div>
   );
