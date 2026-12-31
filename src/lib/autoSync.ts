@@ -126,6 +126,7 @@ export class AutoSyncManager {
       for (const listId of listIds) await this.publishListPresence(listId, profile.accountId);
       await this.maybeJoinPeer(profile, config);
       for (const listId of listIds) await this.maybeJoinSharedList(listId, profile, config);
+      await this.pushNow();
     } finally {
       this.kickInFlight = false;
     }
