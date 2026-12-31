@@ -99,7 +99,8 @@ export class AutoSyncManager {
   private ensurePool(accountId: string, config: LabConfig, listIds: string[]) {
     const topics = [this.topic(accountId), ...listIds.map((id) => this.listTopic(id))].sort();
     const key = topics.join('|') + '|' + config.relays.join('|');
-    if (this.pool && this.poolTopicsKey === key) return;
+    const poolAny = this.pool as any;
+    if (this.pool && this.poolTopicsKey === key && !poolAny.stopped) return;
     this.pool?.stop();
     this.poolTopicsKey = key;
     this.pool = new RelayPool({
