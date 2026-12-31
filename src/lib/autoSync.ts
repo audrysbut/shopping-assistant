@@ -48,7 +48,7 @@ export class AutoSyncManager {
     this.running = true;
     window.addEventListener('online', this.kick);
     document.addEventListener('visibilitychange', this.kick);
-    this.timer = setInterval(this.kick, PRESENCE_MS);
+    this.timer = setInterval(() => { void this.kick(); void this.pushNow(); }, PRESENCE_MS);
     void this.kick();
   }
 
@@ -73,10 +73,11 @@ export class AutoSyncManager {
 
   private async pushNow() {
     try {
+      if (healthy(this.hostSession?.getState().phase)) await this.hostSession?.sendPayloadNow();
       if (this.hasHealthyClient()) await this.clientSession?.sendPayloadNow();
       for (const s of this.sharedSessions.values()) {
         if (s.client && healthy(s.client.getState().phase)) await s.client.sendPayloadNow();
-        if (s.host && healthy(s.host.getState().phase)) await s.host.sendPayloadNow();
+        if (s.host && healthy(s.host?.getState().phase)) await s.host?.sendPayloadNow();
       }
     } catch {}
   }
