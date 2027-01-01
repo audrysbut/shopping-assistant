@@ -19,6 +19,19 @@ function loadStored(): StoredAccount | null {
 }
 function saveStored(value: StoredAccount) { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(value)); }
 
+export function loadStoredAccount(): StoredAccount | null {
+  return loadStored();
+}
+
+export function saveStoredAccount(value: StoredAccount): void {
+  saveStored(value);
+}
+
+export function clearStoredAccount(): void {
+  localStorage.removeItem(ACCOUNT_KEY);
+  localStorage.removeItem(HEARTBEATS_KEY);
+}
+
 export function loadHeartbeats(): Heartbeat[] {
   try { return JSON.parse(localStorage.getItem(HEARTBEATS_KEY) || '[]') as Heartbeat[]; } catch { return []; }
 }
