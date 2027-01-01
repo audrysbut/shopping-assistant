@@ -108,7 +108,7 @@ async function checkRelay(url: string): Promise<RelayResult> {
     }
 
     let openCount = 0;
-    const onOpen = (socket: WebSocket, role: 'subscriber' | 'publisher') => {
+    const onOpen = (_socket: WebSocket, role: 'subscriber' | 'publisher') => {
       result.wsConnected = true;
       openCount += 1;
       if (role === 'subscriber') {

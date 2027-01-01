@@ -24,7 +24,6 @@ import {
   type NoteDoc,
 } from './lib/db';
 import {
-  encodeInvite,
   extractInviteTokenFromHash,
   InviteError,
   inviteLink,

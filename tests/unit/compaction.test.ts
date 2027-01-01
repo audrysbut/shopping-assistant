@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decideCompaction, TOMBSTONE_RETENTION_MS } from '../../src/lib/compaction';
-import type { ItemDoc, TombstoneAckDoc } from '../../src/lib/appDb';
+import type { ItemDoc } from '../../src/lib/appDb';
 
 function item(overrides: Partial<ItemDoc> = {}): ItemDoc {
   return {

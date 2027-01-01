@@ -1,4 +1,4 @@
-import { getAppDb, getProfile, saveProfile, type ProfileDoc } from './appDb';
+import type { ProfileDoc } from './appDb';
 import { bytesToHex, hexToBytes } from './protocol/crypto';
 import { buildAddDeviceOp, buildRenameOp, buildRevokeOp, createAccountRoot, mergeDeviceOps, rosterOf, signHeartbeat, summarizeDevices, type AccountRecord, type DeviceHandle, type DeviceOp, type DeviceSummary, type Heartbeat } from './protocol/roster';
 

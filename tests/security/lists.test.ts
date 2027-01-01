@@ -92,18 +92,7 @@ function addMember(world: World, base: MembershipState, now = T0 + 200): Members
   return applyOps(world, [op]);
 }
 
-function addGuest(world: World, base: MembershipState, now = T0 + 300): MembershipState {
-  const op = createMembershipOp({
-    actor: world.owner2,
-    ownerAccount: world.ownerAccount,
-    listId: LIST_ID,
-    state: base,
-    subjectAccountId: world.guestAccount.accountId,
-    action: 'add',
-    now,
-  });
-  return applyOps(world, [op]);
-}
+
 
 function deviceRef(handle: DeviceHandle) {
   return { accountId: handle.accountId, deviceId: handle.deviceId, wrapPrivateKey: handle.wrapPrivateKey };

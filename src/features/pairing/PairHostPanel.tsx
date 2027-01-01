@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppSyncSession } from '../../lib/appSync';
-import { approvePairing, exportAccountState, loadHeartbeats, loadStoredAccount, type StoredAccount } from '../../lib/accountStore';
+import { approvePairing, loadHeartbeats, loadStoredAccount, type StoredAccount } from '../../lib/accountStore';
 import { buildIceServers, type LabConfig } from '../../lib/config';
 import { exportBackup, type AppDatabase, type ProfileDoc } from '../../lib/appDb';
 import { inviteLink } from '../../lib/invite';

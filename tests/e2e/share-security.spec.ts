@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectPageErrors, newLabContext } from './helpers';
+import { newLabContext } from './helpers';
 
 async function onboard(page: any, name: string) {
   await page.goto('/#/');
@@ -69,6 +69,6 @@ test('share security: removed member does not receive future updates', async ({ 
   await ownerCtx.close();
 });
 
-test.fixme('share security: revoked device is wiped on reconnect', async ({ browser }) => {
+test.fixme('share security: revoked device is wiped on reconnect', async ({ browser: _browser }) => {
   // Requires live revocation propagation.
 });

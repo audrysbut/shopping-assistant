@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  exportAccountState,
   getOrCreateAccountForProfile,
-  importAccountState,
   isThisDeviceRevoked,
   loadStoredAccount,
   recordLocalSync,
@@ -13,9 +11,6 @@ import { AutoSyncManager } from '../lib/autoSync';
 import {
   getAppDb,
   getProfile,
-  getSyncPayload,
-  importBackup,
-  mergeSyncPayload,
   saveProfile,
   subscribeItems,
   subscribeLists,
@@ -24,7 +19,7 @@ import {
   type ListDoc,
   type ProfileDoc,
 } from '../lib/appDb';
-import { buildIceServers, defaultConfig, loadConfig, saveConfig, type LabConfig } from '../lib/config';
+import { defaultConfig, loadConfig, saveConfig, type LabConfig } from '../lib/config';
 import { compactDeletedItems } from '../lib/compaction';
 import { wipeLocalData } from '../lib/localData';
 import type { SessionState } from '../lib/appSync';

@@ -1,4 +1,4 @@
-import { finalizeEvent, generateSecretKey, getPublicKey, verifyEvent } from 'nostr-tools/pure';
+import { finalizeEvent, generateSecretKey, verifyEvent } from 'nostr-tools/pure';
 import type { Event } from 'nostr-tools/pure';
 import { AppSyncSession, type SessionHandlers, type SessionState } from './appSync';
 import { buildIceServers, type LabConfig } from './config';
@@ -39,7 +39,6 @@ export class AutoSyncManager {
   private latestListPresence = new Map<string, Presence>();
   private activeInviteId: string | null = null;
   private sk = generateSecretKey();
-  private pk = getPublicKey(this.sk);
 
   constructor(opts: AutoSyncOptions) { this.opts = opts; }
 

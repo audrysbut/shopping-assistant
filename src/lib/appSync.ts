@@ -137,36 +137,6 @@ function isProfile(value: unknown): value is LabProfile {
   );
 }
 
-function sanitizeWireNote(value: unknown): WireNote | null {
-  if (!value || typeof value !== 'object') return null;
-  const note = value as Record<string, unknown>;
-  if (
-    typeof note.id !== 'string' ||
-    note.id.length === 0 ||
-    note.id.length > 100 ||
-    typeof note.text !== 'string' ||
-    note.text.length === 0 ||
-    note.text.length > 1000 ||
-    typeof note.createdAt !== 'number' ||
-    !Number.isFinite(note.createdAt) ||
-    typeof note.authorId !== 'string' ||
-    note.authorId.length === 0 ||
-    note.authorId.length > 100 ||
-    typeof note.authorName !== 'string' ||
-    note.authorName.length === 0 ||
-    note.authorName.length > 80
-  ) {
-    return null;
-  }
-  return {
-    id: note.id,
-    text: note.text,
-    createdAt: note.createdAt,
-    authorId: note.authorId,
-    authorName: note.authorName,
-  };
-}
-
 /**
  * Risk-spike WebRTC session:
  * - pairs exactly one inviter (host) with one joiner (guest) through an invite ID

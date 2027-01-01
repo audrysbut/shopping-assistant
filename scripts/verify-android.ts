@@ -588,7 +588,6 @@ async function main(): Promise<void> {
     await androidDevPage.reload({ waitUntil: 'domcontentloaded', timeout: 20_000 });
     await androidDevPage.locator('[data-testid="db-status"][data-ready="true"]').waitFor({ timeout: 20_000 });
     await expect(androidDevPage.getByTestId('note-item').filter({ hasText: pwaNote })).toHaveCount(1);
-    const offlineUsesController = await androidDevPage.evaluate(() => Boolean(navigator.serviceWorker.controller));
     const offlineAddedNote = `Added offline ${Date.now().toString(36)}`;
     await addNote(androidDevPage, offlineAddedNote);
     await androidDevPage.evaluate(() => window.scrollTo(0, 0));

@@ -66,7 +66,6 @@ test('real app: onboarding, lists/items CRUD, devices, backup export/import', as
   await page2.getByTestId('onboarding').waitFor();
   // create temp account then import backup over it
   await page2.getByTestId('device-name-input').fill('Temp');
-  const phrase2 = (await page2.getByTestId('recovery-phrase').innerText()).trim();
   await page2.getByTestId('confirm-phrase').check();
   await page2.getByTestId('create-account').click();
   await page2.getByTestId('settings-screen').waitFor({ timeout: 15000 });

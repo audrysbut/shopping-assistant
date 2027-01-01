@@ -40,7 +40,7 @@ interface Props {
   onChanged?: () => void;
 }
 
-export function ListScreen({ db, profile, config, list, listId, items, onBack, onNotice, onError, onChanged }: Props) {
+export function ListScreen({ db, profile, config, list, listId, items, onBack, onNotice, onChanged }: Props) {
   const [name, setName] = useState('');
   const [qty, setQty] = useState('');
   const [editingName, setEditingName] = useState(false);
