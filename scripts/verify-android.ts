@@ -16,7 +16,7 @@
  *  - Docker with `budtmo/docker-android:emulator_14.0` and `coturn/coturn` images.
  *  - Host `adb` (Android platform-tools) in PATH or ADB_BIN, or at
  *    /tmp/opencode/android/platform-tools/adb.
- *  - Ports 5555, 4723, 3479, 4200, 8787 and 4174 available on the host.
+ *  - Ports 5555, 4723, 3479, 4300, 8787 and 4174 available on the host.
  *  - Stop any other Android emulator container first (this script always starts fresh).
  *
  * Run with: bun run verify:android
@@ -36,7 +36,7 @@ const SERIAL = '127.0.0.1:5555';
 const CDP_URL = 'http://127.0.0.1:9222';
 const APPIUM_URL = 'http://127.0.0.1:4723';
 const RELAY_HEALTH_URL = 'http://127.0.0.1:8787/health';
-const DEV_URL = 'http://localhost:4200/';
+const DEV_URL = 'https://localhost:4300/';
 const PWA_PORT = 4174;
 const PWA_URL = `http://localhost:${PWA_PORT}/`;
 const PWA_ORIGIN = `http://localhost:${PWA_PORT}`;
@@ -353,10 +353,10 @@ async function main(): Promise<void> {
       children.push(startProcess('bun', ['run', 'relay'], 'relay'));
       await waitFor(() => isUp(RELAY_HEALTH_URL), 10_000, 'local relay');
     }
-    if (!(await isUp('http://127.0.0.1:4200/'))) {
+    if (!(await isUp('https://127.0.0.1:4300/'))) {
       console.log('Starting Vite dev server…');
       children.push(startProcess('bun', ['run', 'dev'], 'vite'));
-      await waitFor(() => isUp('http://127.0.0.1:4200/'), 20_000, 'Vite dev server');
+      await waitFor(() => isUp('https://127.0.0.1:4300/'), 20_000, 'Vite dev server');
     }
 
     console.log('Starting coturn (host network, TCP TURN listener)…');
@@ -457,7 +457,7 @@ async function main(): Promise<void> {
     );
     const androidVersion = adb('shell', 'getprop', 'ro.build.version.release').trim();
     const deviceModel = adb('shell', 'getprop', 'ro.product.model').trim();
-    for (const port of ['4200', '8787', String(PWA_PORT)]) adb('reverse', `tcp:${port}`, `tcp:${port}`);
+    for (const port of ['4300', '8787', String(PWA_PORT)]) adb('reverse', `tcp:${port}`, `tcp:${port}`);
     adb('forward', 'tcp:9222', 'localabstract:chrome_devtools_remote');
 
     let appiumInfo: { version?: string; ready: boolean } = { ready: false };
@@ -506,7 +506,7 @@ async function main(): Promise<void> {
     }, config);
     const host = await hostContext.newPage();
     const hostErrors = collectPageErrors(host);
-    await openReady(host, 'http://127.0.0.1:4200/');
+    await openReady(host, 'https://127.0.0.1:4300/');
     await addNote(host, hostNote);
     const inviteLink = await createInvite(host);
     const androidInviteLink = inviteLink.replace('127.0.0.1', 'localhost');

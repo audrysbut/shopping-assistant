@@ -10,15 +10,21 @@ export interface CompactionDecision {
   ackCount: number;
 }
 
-export function decideCompaction(items: ItemDoc[], acks: TombstoneAckDoc[], now = Date.now(), retentionMs = TOMBSTONE_RETENTION_MS, _activeDeviceIds?: string[]): CompactionDecision[] {
+export function decideCompaction(items: ItemDoc[], acks: TombstoneAckDoc[], now = Date.now(), retentionMs = TOMBSTONE_RETENTION_MS, activeDeviceIds?: string[]): CompactionDecision[] {
   return items
     .filter((i) => i.deleted && typeof i.deletedAt === 'number')
     .map((item) => {
       const itemAcks = acks.filter((a) => a.tombstoneId === item.id);
-      const ackCount = new Set(itemAcks.map((a) => a.deviceId)).size;
+      const ackedIds = new Set(itemAcks.map((a) => a.deviceId));
+      const ackCount = ackedIds.size;
       const age = now - (item.deletedAt as number);
-      const otherDeviceAcked = itemAcks.some((a) => a.deviceId !== item.updatedBy);
       if (age >= retentionMs) return { id: item.id, purge: true, reason: 'eligible' as const, blockers: [], ackCount };
+      if (activeDeviceIds && activeDeviceIds.length > 0) {
+        const blockers = activeDeviceIds.filter((id) => !ackedIds.has(id));
+        if (blockers.length === 0) return { id: item.id, purge: false, reason: 'acked' as const, blockers: [], ackCount };
+        return { id: item.id, purge: false, reason: 'age' as const, blockers, ackCount };
+      }
+      const otherDeviceAcked = itemAcks.some((a) => a.deviceId !== item.updatedBy);
       if (otherDeviceAcked) return { id: item.id, purge: false, reason: 'acked' as const, blockers: [], ackCount };
       return { id: item.id, purge: false, reason: 'age' as const, blockers: [], ackCount };
     });

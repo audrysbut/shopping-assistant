@@ -912,7 +912,7 @@ function PairHostPanel({ db, profile, account, config, onAccountChange, onNotice
 }
 
 function CleanupPanel({ db, account, onChanged }: { db: AppDatabase; account: StoredAccount | null; onChanged?: () => void }) {
-  const [rows, setRows] = useState<Array<{ id: string; name: string; deletedAt: number; reason: string; ackCount: number; safe: boolean }>>([]);
+  const [rows, setRows] = useState<Array<{ id: string; name: string; deletedAt: number; reason: string; ackCount: number; safe: boolean; blockers: string[] }>>([]);
   async function load() {
     const items = (await db.items.find().exec()).map((d:any)=>d.toJSON());
     const acks = (await db.tombstone_acks.find().exec()).map((d:any)=>d.toJSON());
@@ -920,7 +920,7 @@ function CleanupPanel({ db, account, onChanged }: { db: AppDatabase; account: St
     const decisions = decideCompaction(items as any, acks as any, Date.now(), TOMBSTONE_RETENTION_MS, activeIds);
     const map = new Map(items.map((i:any)=>[i.id,i]));
     const purged = new Set(JSON.parse(localStorage.getItem('shopping-purged-tombstones-v1') || '[]'));
-    setRows(decisions.filter(d=>!d.purge && !purged.has(d.id)).map(d => { const it:any = map.get(d.id); return { id:d.id, name: it?.name ?? d.id, deletedAt: it?.deletedAt ?? 0, reason: d.reason, ackCount: d.ackCount, safe: d.reason === 'acked' }; }));
+    setRows(decisions.filter(d=>!d.purge && !purged.has(d.id)).map(d => { const it:any = map.get(d.id); return { id:d.id, name: it?.name ?? d.id, deletedAt: it?.deletedAt ?? 0, reason: d.reason, ackCount: d.ackCount, safe: d.reason === 'acked', blockers: d.blockers }; }));
   }
   async function deleteNow(id: string) {
     const row = rows.find(r=>r.id===id);

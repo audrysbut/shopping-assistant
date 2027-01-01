@@ -10,7 +10,7 @@ async function onboard(page: any, name: string) {
   await page.getByTestId('settings-screen').waitFor({ timeout: 15000 });
 }
 
-test('cleanup: delete now is disabled when item has no sync ack', async ({ browser }) => {
+test('cleanup: delete now is enabled when only device has acked', async ({ browser }) => {
   const ctx = await newLabContext(browser);
   const page = await ctx.newPage();
   await onboard(page, 'Laptop');
@@ -23,7 +23,7 @@ test('cleanup: delete now is disabled when item has no sync ack', async ({ brows
 
   await page.getByTestId('open-settings').click();
   await expect(page.getByTestId('cleanup-panel')).toContainText('Milk');
-  await expect(page.getByTestId('cleanup-delete-now')).toBeDisabled();
+  await expect(page.getByTestId('cleanup-delete-now')).toBeEnabled();
   await ctx.close();
 });
 

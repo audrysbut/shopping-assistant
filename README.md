@@ -39,7 +39,7 @@ bun run relay
 bun run dev
 ```
 
-Open <http://localhost:4200>. The app defaults to public relays; for deterministic local testing open **Settings → Local test relay → No STUN → Save settings** before creating an invite. Alternatively, set `VITE_DEFAULT_RELAYS=ws://localhost:8787` and `VITE_DEFAULT_STUN=` in `.env.local` before starting Vite.
+Open <https://localhost:4300>. The app defaults to public relays; for deterministic local testing open **Settings → Local test relay → No STUN → Save settings** before creating an invite. Alternatively, set `VITE_DEFAULT_RELAYS=ws://localhost:8787` and `VITE_DEFAULT_STUN=` in `.env.local` before starting Vite.
 
 To try the handshake:
 
@@ -55,7 +55,7 @@ The local relay is for development only: an HTTPS-hosted PWA cannot connect to `
 
 | Command | Purpose |
 | --- | --- |
-| `bun run dev` | Vite dev server on port `4200` |
+| `bun run dev` | Vite dev server on port `4300` |
 | `bun run relay` | Local ephemeral-only Nostr test relay on port `8787` (`/health` for status) |
 | `bun run typecheck` | TypeScript checks |
 | `bun run test` | Vitest unit tests: invite links/tokens, config/TURN fields, QR generation |

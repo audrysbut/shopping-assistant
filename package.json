@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "bun scripts/dev.ts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc --noEmit",
@@ -16,7 +16,8 @@
     "verify:turn": "bun scripts/verify-turn.ts",
     "verify:android": "bun scripts/verify-android.ts",
     "verify:security": "bun scripts/verify-security.ts",
-    "smoke:relays": "bun scripts/smoke-public-relays.ts"
+    "smoke:relays": "bun scripts/smoke-public-relays.ts",
+    "dev:plain": "vite --host 0.0.0.0"
   },
   "dependencies": {
     "@zxing/browser": "^0.2.1",

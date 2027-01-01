@@ -1,0 +1,22 @@
+services:
+  relay:
+    image: oven/bun:1
+    working_dir: /app
+    command: ["bun", "server/relay.ts"]
+    volumes:
+      - ./:/app
+    ports:
+      - "8787:8787"
+    environment:
+      RELAY_PORT: "8787"
+      RELAY_HOST: "0.0.0.0"
+
+  coturn:
+    image: coturn/coturn:4.6
+    command: ["-c", "/etc/coturn/turnserver.conf"]
+    volumes:
+      - ./infra/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+    ports:
+      - "3478:3478"
+      - "3478:3478/udp"
+      - "49160-49170:49160-49170/udp"

@@ -9,7 +9,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
   use: {
-    baseURL: 'http://127.0.0.1:4200',
+    baseURL: 'https://127.0.0.1:4300',
+    ignoreHTTPSErrors: true,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     // headless: false,
@@ -25,7 +26,8 @@ export default defineConfig({
     },
     {
       command: 'bun run dev',
-      url: 'http://127.0.0.1:4200',
+      url: 'https://127.0.0.1:4300',
+      ignoreHTTPSErrors: true,
       reuseExistingServer: !process.env.CI,
       timeout: 30_000,
     },

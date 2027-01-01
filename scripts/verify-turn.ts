@@ -20,7 +20,7 @@ const CONTAINER = 'shopping-lab-coturn-verify';
 const TURN_PORT = 3479;
 const TURN_USER = 'lab';
 const TURN_PASSWORD = 'secret';
-const APP_URL = 'http://127.0.0.1:4200/';
+const APP_URL = 'https://127.0.0.1:4300/';
 const RELAY_HEALTH_URL = 'http://127.0.0.1:8787/health';
 const TURN_CONFIG = {
   relays: ['ws://127.0.0.1:8787'],
