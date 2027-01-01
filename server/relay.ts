@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 /**
  * Local Nostr test relay for the risk spike.
  *
@@ -134,9 +135,14 @@ function handleMessage(socket: RelaySocket, raw: string | Buffer): void {
   }
 }
 
+const tlsCertPath = process.env.RELAY_TLS_CERT;
+const tlsKeyPath = process.env.RELAY_TLS_KEY;
+const tls = tlsCertPath && tlsKeyPath ? { cert: readFileSync(tlsCertPath), key: readFileSync(tlsKeyPath) } : undefined;
+
 const server = Bun.serve<ClientData>({
   port,
   hostname,
+  ...(tls ? { tls } : {}),
   fetch(request, serverInstance) {
     const url = new URL(request.url);
     if (url.pathname === '/health') {

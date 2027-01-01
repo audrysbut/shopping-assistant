@@ -10,6 +10,8 @@ services:
     environment:
       RELAY_PORT: "8787"
       RELAY_HOST: "0.0.0.0"
+      RELAY_TLS_CERT: "/app/infra/devcert/cert.pem"
+      RELAY_TLS_KEY: "/app/infra/devcert/key.pem"
 
   coturn:
     image: coturn/coturn:4.6
