@@ -385,6 +385,7 @@ export interface SyncPayload {
   lists: ListDoc[];
   items: ItemDoc[];
   purgedIds?: string[];
+  tombstoneAcks?: TombstoneAckDoc[];
 }
 
 const PURGED_KEY = 'shopping-purged-tombstones-v1';
@@ -399,6 +400,10 @@ export function isPurged(id: string) { return getPurgedIds().has(id); }
 export async function mergeSyncPayload(db: AppDatabase, payload: SyncPayload, local?: { accountId: string; deviceId: string }): Promise<void> {
   const purged = getPurgedIds();
   for (const id of payload.purgedIds ?? []) { purged.add(id); markPurged(id); }
+  for (const ack of payload.tombstoneAcks ?? []) {
+    const existing = await db.tombstone_acks.findOne(ack.id).exec();
+    if (!existing) await db.tombstone_acks.insert(ack).catch(() => {});
+  }
   for (const list of payload.lists) {
     if (purged.has(list.id)) continue;
     const existing = await db.lists.findOne(list.id).exec();
@@ -423,11 +428,12 @@ export async function mergeSyncPayload(db: AppDatabase, payload: SyncPayload, lo
 }
 
 export async function getSyncPayload(db: AppDatabase): Promise<SyncPayload> {
-  const [lists, items] = await Promise.all([
+  const [lists, items, acks] = await Promise.all([
     db.lists.find().exec().then((docs) => docs.map((d) => d.toJSON() as ListDoc)),
     db.items.find().exec().then((docs) => docs.map((d) => d.toJSON() as ItemDoc)),
+    db.tombstone_acks.find().exec().then((docs) => docs.map((d) => d.toJSON() as TombstoneAckDoc)),
   ]);
-  return { lists, items, purgedIds: [...getPurgedIds()] };
+  return { lists, items, purgedIds: [...getPurgedIds()], tombstoneAcks: acks };
 }
 
 export async function ensureListMeta(db: AppDatabase, listId: string, ownerAccountId: string): Promise<ListMetaDoc> {

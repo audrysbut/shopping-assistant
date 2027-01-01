@@ -14,13 +14,11 @@ const host = process.env.DEV_HOST ?? lan;
 
 const env = {
   ...process.env,
-  VITE_DEFAULT_RELAYS: process.env.VITE_DEFAULT_RELAYS ?? `wss://${host}:8787`,
+  VITE_DEFAULT_RELAYS: process.env.VITE_DEFAULT_RELAYS ?? `wss://${host}:4300/relay`,
   VITE_DEFAULT_STUN: process.env.VITE_DEFAULT_STUN ?? `stun:${host}:3478`,
   VITE_TURN_URL: process.env.VITE_TURN_URL ?? `turn:${host}:3478?transport=udp`,
   VITE_TURN_USERNAME: process.env.VITE_TURN_USERNAME ?? 'lab',
   VITE_TURN_CREDENTIAL: process.env.VITE_TURN_CREDENTIAL ?? 'lab',
-  RELAY_TLS_CERT: process.env.RELAY_TLS_CERT ?? 'infra/devcert/cert.pem',
-  RELAY_TLS_KEY: process.env.RELAY_TLS_KEY ?? 'infra/devcert/key.pem',
 };
 
 const vite = run('bunx', ['vite', '--host', '0.0.0.0'], { env });
