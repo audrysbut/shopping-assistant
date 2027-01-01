@@ -412,7 +412,7 @@ export async function mergeSyncPayload(db: AppDatabase, payload: SyncPayload, lo
     if (!existing) { await db.items.insert(item).catch(() => {}); }
     else {
       const cur = existing.toJSON() as ItemDoc;
-      if (item.updatedAt > cur.updatedAt) await existing.patch(item);
+      if (item.updatedAt > cur.updatedAt) await existing.patch(item).catch(() => {});
     }
     if (item.deleted && local) {
       const ackId = `${item.id}:${local.deviceId}`;
