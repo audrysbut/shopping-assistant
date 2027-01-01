@@ -1,6 +1,6 @@
-export const INVITE_VERSION = 1;
+const INVITE_VERSION = 1;
 export const INVITE_TTL_MS = 15 * 60 * 1000;
-export const MAX_INVITE_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 
 export interface InvitePayload {
   v: 1;
@@ -22,13 +22,13 @@ export function randomHex(bytes = 16): string {
   return [...data].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export function bytesToBase64Url(bytes: Uint8Array): string {
+function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
-export function base64UrlToBytes(value: string): Uint8Array {
+function base64UrlToBytes(value: string): Uint8Array {
   if (!/^[A-Za-z0-9_-]+$/.test(value)) {
     throw new InviteError('This invite code contains unexpected characters.');
   }

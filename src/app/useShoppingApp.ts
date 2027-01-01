@@ -22,7 +22,7 @@ import {
 import { defaultConfig, loadConfig, saveConfig, type LabConfig } from '../lib/config';
 import { compactDeletedItems } from '../lib/compaction';
 import { wipeLocalData } from '../lib/localData';
-import type { SessionState } from '../lib/appSync';
+import type { SessionState, SyncWirePayload } from '../lib/appSync';
 import { applySyncPayload, buildSyncPayload } from '../lib/syncPayload';
 import type { Route } from './routes';
 
@@ -155,9 +155,9 @@ export function useShoppingApp(route: Route): ShoppingAppState {
         if (!currentProfile) return [];
         const all = await db.memberships.find().exec();
         const mine = all
-          .map((doc: any) => doc.toJSON())
-          .filter((m: any) => m.accountId === currentProfile.accountId && m.status === 'active');
-        return [...new Set(mine.map((m: any) => String(m.listId)))];
+          .map((doc) => doc.toJSON() as { accountId: string; status: string; listId: string })
+          .filter((m) => m.accountId === currentProfile.accountId && m.status === 'active');
+        return [...new Set(mine.map((m) => m.listId))];
       },
       handlers: {
         getPayload: async () => {
@@ -169,7 +169,7 @@ export function useShoppingApp(route: Route): ShoppingAppState {
             deviceName: currentProfile.deviceName,
           });
         },
-        onPayload: async (payload: any) => {
+        onPayload: async (payload: SyncWirePayload) => {
           const currentProfile = latestRef.current.profile;
           if (!currentProfile) return;
           const result = await applySyncPayload(

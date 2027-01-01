@@ -1,4 +1,4 @@
-import { getSyncPayload, listMemberships, mergeSyncPayload, upsertMembership, type AppDatabase, type MembershipDoc } from './appDb';
+import { getSyncPayload, listMemberships, mergeSyncPayload, upsertMembership, type AppDatabase } from './appDb';
 import { recordTombstoneAck } from './compaction';
 import { loadHeartbeats, loadStoredAccount, mergeIncomingAccountState, recordLocalSync, isThisDeviceRevoked, type StoredAccount } from './accountStore';
 import { hexToBytes, sha256HexOf, signText, verifyText } from './protocol/crypto';
@@ -77,7 +77,7 @@ export async function buildSyncPayload(
 export function verifySyncPayloadSignature(payload: SyncWirePayload): boolean {
   if (!payload.signature || !payload.signPublicKey || payload.signPublicKey.length <= 10) return true;
   try {
-    const { signature, signPublicKey, ...body } = payload as any;
+    const { signature, signPublicKey, ...body } = payload;
     return verifyText(sha256HexOf(JSON.stringify(body)), signPublicKey, signature);
   } catch {
     return false;
@@ -103,51 +103,49 @@ export async function applySyncPayload(
   local: LocalIdentity,
   options: ApplySyncPayloadOptions = {},
 ): Promise<ApplySyncPayloadResult> {
-  const memberships = (payload.memberships ?? []) as MembershipDoc[];
+  const memberships = payload.memberships ?? [];
   const blockedListIds = new Set<string>(
     memberships
-      .filter((m: any) => m.accountId === local.accountId && m.status === 'removed')
-      .map((m: any) => String(m.listId)),
+      .filter((m) => m.accountId === local.accountId && m.status === 'removed')
+      .map((m) => m.listId),
   );
 
-  const lists = ((payload.lists ?? []) as any[]).filter((l: any) => !blockedListIds.has(l.id));
-  const items = ((payload.items ?? []) as any[]).filter((i: any) => !blockedListIds.has(i.listId));
+  const lists = (payload.lists ?? []).filter((l) => !blockedListIds.has(l.id));
+  const items = (payload.items ?? []).filter((i) => !blockedListIds.has(i.listId));
 
   await mergeSyncPayload(
     db,
     {
       lists,
       items,
-      purgedIds: ((payload as any).purgedIds ?? []) as string[],
-      tombstoneAcks: ((payload as any).tombstoneAcks ?? []) as any[],
+      purgedIds: payload.purgedIds ?? [],
+      tombstoneAcks: payload.tombstoneAcks ?? [],
     },
     { accountId: local.accountId, deviceId: local.deviceId },
   );
 
-  for (const m of memberships) {
-    try { await upsertMembership(db, m); } catch {}
+  for (const membership of memberships) {
+    try { await upsertMembership(db, membership); } catch {}
   }
 
-  if (payload.listMeta) {
-    for (const meta of payload.listMeta as any[]) {
-      try {
-        const existing = await db.list_meta.findOne(meta.id).exec();
-        if (existing) await existing.patch(meta);
-        else await db.list_meta.insert(meta);
-      } catch {}
-    }
+  for (const meta of payload.listMeta ?? []) {
+    try {
+      const existing = await db.list_meta.findOne(meta.id).exec();
+      if (existing) await existing.patch(meta);
+      else await db.list_meta.insert(meta);
+    } catch {}
   }
 
   if (options.applyTombstoneAcks) {
-    for (const ack of ((payload as any).tombstoneAcks ?? []) as any[]) {
+    for (const ack of payload.tombstoneAcks ?? []) {
       try {
         await recordTombstoneAck(
           db,
-          String(ack.tombstoneId ?? ack.id ?? ''),
-          String(ack.listId ?? ''),
-          String(ack.accountId ?? ''),
-          String(ack.deviceId ?? ''),
-          typeof ack.ackedAt === 'number' ? ack.ackedAt : Date.now(),
+          ack.tombstoneId,
+          ack.listId,
+          ack.accountId ?? '',
+          ack.deviceId,
+          ack.ackedAt,
         );
       } catch {}
     }
@@ -156,17 +154,20 @@ export async function applySyncPayload(
   if (options.enforceMembershipRemovals) {
     for (const listId of blockedListIds) {
       try {
-        const l = await db.lists.findOne(listId).exec();
-        if (l) await l.remove();
-        const its = await db.items.find({ selector: { listId } }).exec();
-        for (const it of its) await it.remove();
+        const listDoc = await db.lists.findOne(listId).exec();
+        if (listDoc) await listDoc.remove();
+        const itemDocs = await db.items.find({ selector: { listId } }).exec();
+        for (const itemDoc of itemDocs) await itemDoc.remove();
       } catch {}
     }
   }
 
   let mergedAccount: StoredAccount | null = null;
   try {
-    mergedAccount = mergeIncomingAccountState({ ops: (payload.accountOps ?? []) as any, heartbeats: (payload.heartbeats ?? []) as any });
+    mergedAccount = mergeIncomingAccountState({
+      ops: payload.accountOps ?? [],
+      heartbeats: payload.heartbeats ?? [],
+    });
   } catch {
     mergedAccount = loadStoredAccount();
   }
@@ -177,7 +178,7 @@ export async function applySyncPayload(
     try {
       const listsNow = await getSyncPayload(db);
       const perList: Record<string, number> = {};
-      for (const l of listsNow.lists) perList[l.id] = l.updatedAt;
+      for (const list of listsNow.lists) perList[list.id] = list.updatedAt;
       recordLocalSync(mergedAccount, perList);
     } catch {}
   }

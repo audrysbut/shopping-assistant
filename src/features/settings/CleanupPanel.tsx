@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { decideCompaction, TOMBSTONE_RETENTION_MS } from '../../lib/compaction';
-import { markPurged, type AppDatabase } from '../../lib/appDb';
+import { getPurgedTombstoneIds, markPurged, type AppDatabase } from '../../lib/appDb';
 import type { StoredAccount } from '../../lib/accountStore';
 import { rosterOf } from '../../lib/protocol/roster';
 import { fmtTime } from '../../app/routes';
@@ -30,7 +30,7 @@ export function CleanupPanel({ db, account, onChanged }: Props) {
     const activeIds = account ? [...rosterOf(account.account).active.keys()] : undefined;
     const decisions = decideCompaction(items as any, acks as any, Date.now(), TOMBSTONE_RETENTION_MS, activeIds);
     const map = new Map(items.map((i: any) => [i.id, i]));
-    const purged = new Set(JSON.parse(localStorage.getItem('shopping-purged-tombstones-v1') || '[]'));
+    const purged = getPurgedTombstoneIds();
     setRows(
       decisions
         .filter((d) => !d.purge && !purged.has(d.id))

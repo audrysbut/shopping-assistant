@@ -35,9 +35,9 @@ export function clearStoredAccount(): void {
 export function loadHeartbeats(): Heartbeat[] {
   try { return JSON.parse(localStorage.getItem(HEARTBEATS_KEY) || '[]') as Heartbeat[]; } catch { return []; }
 }
-export function saveHeartbeats(hbs: Heartbeat[]) { localStorage.setItem(HEARTBEATS_KEY, JSON.stringify(hbs.slice(-500))); }
+function saveHeartbeats(hbs: Heartbeat[]) { localStorage.setItem(HEARTBEATS_KEY, JSON.stringify(hbs.slice(-500))); }
 
-export function toHandle(stored: StoredAccount): DeviceHandle {
+function toHandle(stored: StoredAccount): DeviceHandle {
   const roster = rosterOf(stored.account);
   const cert = roster.all.get(stored.device.deviceId);
   if (!cert) throw new Error('Local device certificate not found in roster.');

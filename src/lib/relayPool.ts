@@ -1,7 +1,7 @@
 import type { Event } from 'nostr-tools/pure';
 import type { Filter } from 'nostr-tools/filter';
 
-export type RelayConnectionState = 'connecting' | 'open' | 'closed';
+type RelayConnectionState = 'connecting' | 'open' | 'closed';
 
 export interface RelayStatus {
   url: string;

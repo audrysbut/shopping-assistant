@@ -120,7 +120,7 @@ export async function getOrCreateIdentity(db: LabDatabase): Promise<IdentityDoc>
   }
 }
 
-export async function listNotes(db: LabDatabase): Promise<NoteDoc[]> {
+async function listNotes(db: LabDatabase): Promise<NoteDoc[]> {
   const docs = await db.lab_notes.find().exec();
   return docs
     .map((doc) => doc.toJSON() as NoteDoc)

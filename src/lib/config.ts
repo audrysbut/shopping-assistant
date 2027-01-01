@@ -8,7 +8,7 @@ export interface LabConfig {
   forceRelay: boolean;
 }
 
-export const CONFIG_STORAGE_KEY = 'shopping-lab-config-v1';
+const CONFIG_STORAGE_KEY = 'shopping-lab-config-v1';
 
 export const PUBLIC_RELAYS = [
   'wss://relay.damus.io',

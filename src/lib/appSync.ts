@@ -10,9 +10,11 @@ import {
 } from './invite';
 import { RelayPool, type RelayStatus } from './relayPool';
 import { hexToBytes, sha256HexOf, signText, verifyText } from './protocol/crypto';
+import type { ItemDoc, ListDoc, ListMetaDoc, MembershipDoc, TombstoneAckDoc } from './appDb';
+import type { DeviceOp, Heartbeat } from './protocol/roster';
 
 /** NIP-16 ephemeral event range: relays forward these to current subscribers and do not store them. */
-export const SIGNAL_KIND = 25050;
+const SIGNAL_KIND = 25050;
 
 export interface LabProfile {
   accountId: string;
@@ -21,24 +23,39 @@ export interface LabProfile {
   signPublicKey?: string;
 }
 
-export interface WireNote {
-  id: string;
-  text: string;
-  createdAt: number;
-  authorId: string;
-  authorName: string;
+interface JoinRequestPayload {
+  accountId: string;
+  deviceId: string;
+  name: string;
+  signPublicKey: string;
+  signature: string;
+  listId?: string;
+}
+
+interface PairPayload {
+  cert?: unknown;
+  account?: unknown;
+  profile?: unknown;
+  lists?: ListDoc[];
+  items?: ItemDoc[];
+  memberships?: MembershipDoc[];
+  listMeta?: ListMetaDoc[];
+  heartbeats?: Heartbeat[];
 }
 
 export interface SyncWirePayload {
   kind?: 'sync' | 'join-request' | 'approval' | 'denied' | 'waiting-approval' | 'pair-request' | 'pair-approval';
-  lists?: any[];
-  items?: any[];
-  accountOps?: any[];
-  heartbeats?: any[];
-  memberships?: any[];
-  listMeta?: any[];
-  request?: { accountId: string; deviceId: string; name: string; signPublicKey: string; signature: string; listId?: string };
-  pair?: { cert: any; account?: any; profile?: any; lists?: any[]; items?: any[]; memberships?: any[]; listMeta?: any[]; heartbeats?: any[] };
+  listId?: string;
+  lists?: ListDoc[];
+  items?: ItemDoc[];
+  accountOps?: DeviceOp[];
+  heartbeats?: Heartbeat[];
+  memberships?: MembershipDoc[];
+  listMeta?: ListMetaDoc[];
+  tombstoneAcks?: TombstoneAckDoc[];
+  purgedIds?: string[];
+  request?: JoinRequestPayload;
+  pair?: PairPayload;
   sentAt: number;
   deviceId: string;
   accountId?: string;
@@ -47,7 +64,7 @@ export interface SyncWirePayload {
 }
 
 export type SessionRole = 'host' | 'guest';
-export type SessionPhase =
+type SessionPhase =
   | 'idle'
   | 'listening'
   | 'waiting'

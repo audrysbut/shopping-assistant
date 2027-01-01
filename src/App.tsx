@@ -98,14 +98,12 @@ export default function App() {
         <ListScreen
           db={app.db}
           profile={app.profile}
-          account={app.account}
           config={app.config}
           list={activeList}
           listId={route.listId}
           items={app.items}
           onBack={() => nav('#/')}
           onNotice={app.setNotice}
-          onError={app.setError}
           onChanged={app.nudgeAutoSync}
         />
       )}

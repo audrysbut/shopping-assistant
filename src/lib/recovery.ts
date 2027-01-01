@@ -60,11 +60,6 @@ export function phraseToBytes(phrase: string): Uint8Array {
   return bytes;
 }
 
-export function bytesToPhrase(bytes: Uint8Array): string {
-  if (bytes.length !== 12) throw new Error('Recovery key must be 12 bytes.');
-  return [...bytes].map((b) => UNIQUE_WORDS[b]).join(' ');
-}
-
 export async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return bytesToHex(new Uint8Array(digest));

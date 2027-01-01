@@ -59,7 +59,7 @@ export interface TombstoneAckDoc {
   ackedAt: number;
 }
 
-export interface InviteDoc {
+interface InviteDoc {
   id: string;
   listId: string;
   ownerAccountId: string;
@@ -238,20 +238,9 @@ export async function saveProfile(db: AppDatabase, profile: ProfileDoc): Promise
   else await db.profile.insert(profile);
 }
 
-export function newId(prefix = ''): string {
+function newId(prefix = ''): string {
   const id = crypto.randomUUID();
   return prefix ? `${prefix}_${id}` : id;
-}
-
-export async function listLists(db: AppDatabase): Promise<ListDoc[]> {
-  const docs = await db.lists.find({ sort: [{ updatedAt: 'desc' }] }).exec();
-  return docs.map((doc) => doc.toJSON() as ListDoc).filter((list) => !list.archived);
-}
-
-export async function listItems(db: AppDatabase, listId: string): Promise<ItemDoc[]> {
-  const purged = getPurgedIds();
-  const docs = await db.items.find({ selector: { listId }, sort: [{ createdAt: 'asc' }] }).exec();
-  return docs.map((doc) => doc.toJSON() as ItemDoc).filter((item) => !item.deleted && !purged.has(item.id));
 }
 
 export async function createList(db: AppDatabase, name: string, deviceId: string): Promise<ListDoc> {
@@ -392,10 +381,12 @@ const PURGED_KEY = 'shopping-purged-tombstones-v1';
 function getPurgedIds(): Set<string> {
   try { return new Set(JSON.parse(localStorage.getItem(PURGED_KEY) || '[]')); } catch { return new Set(); }
 }
+export function getPurgedTombstoneIds(): Set<string> {
+  return getPurgedIds();
+}
 export function markPurged(id: string) {
   const ids = getPurgedIds(); ids.add(id); localStorage.setItem(PURGED_KEY, JSON.stringify([...ids]));
 }
-export function isPurged(id: string) { return getPurgedIds().has(id); }
 
 export async function mergeSyncPayload(db: AppDatabase, payload: SyncPayload, local?: { accountId: string; deviceId: string }): Promise<void> {
   const purged = getPurgedIds();

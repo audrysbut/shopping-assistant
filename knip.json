@@ -16,5 +16,9 @@
     "exports": "warn",
     "types": "warn",
     "duplicates": "error"
+  },
+  "ignoreIssues": {
+    "src/lib/protocol/**": ["exports", "types"],
+    "scripts/security/**": ["exports", "types"]
   }
 }
