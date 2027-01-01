@@ -52,6 +52,8 @@ export default defineConfig(({ mode }) => {
           target: 'ws://127.0.0.1:8787',
           ws: true,
           changeOrigin: true,
+          secure: false,
+          rewriteWsOrigin: true,
           rewrite: (path) => path.replace(/^\/relay/, ''),
         },
       },
